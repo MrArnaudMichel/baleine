@@ -1,0 +1,9 @@
+/target
+/.flatpak-builder
+/build-dir
+/repo
+*.flatpak
+
+# IDE
+/.idea/
+__pycache__/

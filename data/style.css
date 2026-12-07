@@ -1,0 +1,65 @@
+/* Status dots */
+.status-dot { -gtk-icon-size: 10px; min-width: 10px; }
+.status-running { color: var(--success-color, @success_color); }
+.status-paused { color: var(--warning-color, @warning_color); }
+.status-restarting { color: var(--accent-color, @accent_color); }
+.status-exited, .status-dead, .status-created { color: alpha(currentColor, 0.35); }
+.status-unhealthy { color: var(--error-color, @error_color); }
+
+/* Monospace consoles (logs, inspect, exec) */
+.console {
+  font-family: monospace;
+  font-size: 0.92em;
+  padding: 10px;
+}
+.console text { background: transparent; }
+.console-frame {
+  background-color: var(--view-bg-color, @view_bg_color);
+  border-radius: 12px;
+}
+
+/* Port / tag chips */
+.chip {
+  padding: 1px 8px;
+  border-radius: 99px;
+  font-size: 0.85em;
+  font-weight: 600;
+  background-color: alpha(var(--accent-bg-color, @accent_bg_color), 0.15);
+  color: var(--accent-color, @accent_color);
+}
+.chip-neutral {
+  background-color: alpha(currentColor, 0.1);
+  color: inherit;
+}
+.chip-success {
+  background-color: alpha(var(--success-color, @success_color), 0.15);
+  color: var(--success-color, @success_color);
+}
+.chip-warning {
+  background-color: alpha(var(--warning-color, @warning_color), 0.18);
+  color: var(--warning-color, @warning_color);
+}
+
+/* Summary cards (resource usage, disk usage) */
+.stat-card {
+  padding: 14px 18px;
+}
+.stat-card .stat-value {
+  font-size: 1.6em;
+  font-weight: 800;
+  font-feature-settings: "tnum";
+}
+.stat-card .stat-label {
+  font-size: 0.9em;
+  opacity: 0.7;
+}
+
+/* Engine footer at the bottom of the sidebar */
+.engine-footer {
+  padding: 8px 12px 10px 12px;
+  font-size: 0.9em;
+}
+.engine-footer .stat-mini { font-feature-settings: "tnum"; opacity: 0.8; }
+
+.chart { min-height: 150px; }
+.numeric { font-feature-settings: "tnum"; }
