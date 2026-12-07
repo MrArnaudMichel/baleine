@@ -1,3 +1,4 @@
+mod config;
 mod format;
 
 pub const APP_ID: &str = "fr.arnaudmichel.baleine";
