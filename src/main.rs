@@ -1,3 +1,5 @@
+mod format;
+
 pub const APP_ID: &str = "fr.arnaudmichel.baleine";
 const GETTEXT_PACKAGE: &str = "baleine";
 
