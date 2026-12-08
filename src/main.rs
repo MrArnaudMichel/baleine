@@ -1,5 +1,6 @@
 mod config;
 mod format;
+mod runtime;
 
 pub const APP_ID: &str = "fr.arnaudmichel.baleine";
 const GETTEXT_PACKAGE: &str = "baleine";
