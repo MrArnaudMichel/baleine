@@ -2,5 +2,13 @@
 <gresources>
   <gresource prefix="/fr/arnaudmichel/baleine/">
     <file>style.css</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/container-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/image-layers-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/volume-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/build-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/hub-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/engine-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/network-symbolic.svg</file>
+    <file preprocess="xml-stripblanks">icons/scalable/actions/bulb-symbolic.svg</file>
   </gresource>
 </gresources>
