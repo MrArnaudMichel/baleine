@@ -5,6 +5,7 @@
 pub mod containers;
 pub mod dialogs;
 pub mod logs;
+pub mod terminal;
 pub mod widgets;
 pub mod window;
 
