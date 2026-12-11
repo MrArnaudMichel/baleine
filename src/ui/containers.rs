@@ -585,6 +585,14 @@ impl ContainersPage {
             }
         });
         row.add_suffix(&delete);
+
+        if !self.selecting.get() {
+            let ctx = self.ctx.clone();
+            let cc = c.clone();
+            row.connect_activated(move |_| {
+                super::container_details::open(&ctx, &cc, None);
+            });
+        }
         row
     }
 
@@ -598,6 +606,22 @@ impl ContainersPage {
             s1.append(Some(&gettext("Open in Browser")), Some("c.browser"));
             let ctx = ctx.clone();
             widgets::add_action(&group, "browser", move || ctx.open_uri(&url));
+        }
+        s1.append(Some(&gettext("View Logs")), Some("c.logs"));
+        s1.append(Some(&gettext("Open Terminal")), Some("c.terminal"));
+        s1.append(Some(&gettext("Browse Files")), Some("c.files"));
+        s1.append(Some(&gettext("Show Stats")), Some("c.stats"));
+        for (name, tab) in [
+            ("logs", "logs"),
+            ("terminal", "exec"),
+            ("files", "files"),
+            ("stats", "stats"),
+        ] {
+            let ctx = ctx.clone();
+            let cc = c.clone();
+            widgets::add_action(&group, name, move || {
+                super::container_details::open(&ctx, &cc, Some(tab))
+            });
         }
         menu.append_section(None, &s1);
 

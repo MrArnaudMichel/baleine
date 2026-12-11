@@ -2,6 +2,7 @@
 //! widgets; they share a [`Ctx`] giving access to the window, toasts and the
 //! content navigation stack.
 
+pub mod container_details;
 pub mod containers;
 pub mod dialogs;
 pub mod files;
