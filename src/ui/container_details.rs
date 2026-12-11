@@ -261,6 +261,13 @@ impl ContainerDetails {
                 }
             });
         });
+        let w = Rc::downgrade(&this);
+        this.image_button.connect_clicked(move |_| {
+            if let Some(w) = w.upgrade() {
+                let r = w.image_ref.borrow().clone();
+                super::image_details::open(&w.ctx, r);
+            }
+        });
 
         // Lazy tab activation
         let w = Rc::downgrade(&this);

@@ -6,6 +6,8 @@ pub mod container_details;
 pub mod containers;
 pub mod dialogs;
 pub mod files;
+pub mod image_details;
+pub mod images;
 pub mod logs;
 pub mod stats;
 pub mod terminal;

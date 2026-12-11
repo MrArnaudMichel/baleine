@@ -11,22 +11,26 @@ use std::rc::Rc;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     Containers,
+    Images,
 }
 
 impl Section {
-    pub const ALL: [Section; 1] = [
+    pub const ALL: [Section; 2] = [
         Section::Containers,
+        Section::Images,
     ];
 
     fn title(self) -> String {
         match self {
             Section::Containers => gettext("Containers"),
+            Section::Images => gettext("Images"),
         }
     }
 
     fn icon(self) -> &'static str {
         match self {
             Section::Containers => "container-symbolic",
+            Section::Images => "image-layers-symbolic",
         }
     }
 
@@ -37,18 +41,21 @@ impl Section {
 
 struct Pages {
     containers: Rc<super::containers::ContainersPage>,
+    images: Rc<super::images::ImagesPage>,
 }
 
 impl Pages {
     fn page(&self, s: Section) -> adw::NavigationPage {
         match s {
             Section::Containers => self.containers.page.clone(),
+            Section::Images => self.images.page.clone(),
         }
     }
 
     fn search_bar(&self, s: Section) -> Option<gtk::SearchBar> {
         match s {
             Section::Containers => Some(self.containers.search_bar.clone()),
+            Section::Images => Some(self.images.search_bar.clone()),
             _ => None,
         }
     }
@@ -296,6 +303,7 @@ impl Window {
         // ── Pages ──
         let pages = Pages {
             containers: super::containers::ContainersPage::new(ctx.clone()),
+            images: super::images::ImagesPage::new(ctx.clone()),
         };
 
         let this = Rc::new(Self {
