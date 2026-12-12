@@ -418,6 +418,8 @@ impl Window {
         });
         let ctx = self.ctx.clone();
         widgets::add_action(&group, "pull", move || super::dialogs::pull_prompt(&ctx));
+        let ctx = self.ctx.clone();
+        widgets::add_action(&group, "run", move || super::run_dialog::open(&ctx, None));
         let w = Rc::downgrade(self);
         widgets::add_action(&group, "search", move || {
             if let Some(w) = w.upgrade()

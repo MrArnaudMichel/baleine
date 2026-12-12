@@ -24,6 +24,12 @@ pub fn open(ctx: &Rc<Ctx>, reference: String) {
     stack.add_named(&err, Some("error"));
     toolbar.set_content(Some(&stack));
 
+    {
+        let ctx = ctx.clone();
+        let r = reference.clone();
+        run.connect_clicked(move |_| super::run_dialog::open(&ctx, Some(r.clone())));
+    }
+
     let r = reference.clone();
     let ctx2 = ctx.clone();
     let fetch = async move {

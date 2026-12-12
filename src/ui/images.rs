@@ -259,6 +259,11 @@ impl ImagesPage {
         if img.in_use {
             row.add_suffix(&widgets::chip(&gettext("In use"), Some("chip-success")));
         }
+        let run = widgets::icon_button("media-playback-start-symbolic", &gettext("Run"));
+        let ctx = self.ctx.clone();
+        let r = img.reference();
+        run.connect_clicked(move |_| super::run_dialog::open(&ctx, Some(r.clone())));
+        row.add_suffix(&run);
 
         let (menu, group) = image_menu(&self.ctx, img);
         row.insert_action_group("i", Some(&group));
