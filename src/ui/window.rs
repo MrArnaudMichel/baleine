@@ -13,13 +13,15 @@ pub enum Section {
     Containers,
     Images,
     Volumes,
+    Networks,
 }
 
 impl Section {
-    pub const ALL: [Section; 3] = [
+    pub const ALL: [Section; 4] = [
         Section::Containers,
         Section::Images,
         Section::Volumes,
+        Section::Networks,
     ];
 
     fn title(self) -> String {
@@ -27,6 +29,7 @@ impl Section {
             Section::Containers => gettext("Containers"),
             Section::Images => gettext("Images"),
             Section::Volumes => gettext("Volumes"),
+            Section::Networks => gettext("Networks"),
         }
     }
 
@@ -35,6 +38,7 @@ impl Section {
             Section::Containers => "container-symbolic",
             Section::Images => "image-layers-symbolic",
             Section::Volumes => "volume-symbolic",
+            Section::Networks => "network-symbolic",
         }
     }
 
@@ -47,6 +51,7 @@ struct Pages {
     containers: Rc<super::containers::ContainersPage>,
     images: Rc<super::images::ImagesPage>,
     volumes: Rc<super::volumes::VolumesPage>,
+    networks: Rc<super::networks::NetworksPage>,
 }
 
 impl Pages {
@@ -55,6 +60,7 @@ impl Pages {
             Section::Containers => self.containers.page.clone(),
             Section::Images => self.images.page.clone(),
             Section::Volumes => self.volumes.page.clone(),
+            Section::Networks => self.networks.page.clone(),
         }
     }
 
@@ -63,6 +69,7 @@ impl Pages {
             Section::Containers => Some(self.containers.search_bar.clone()),
             Section::Images => Some(self.images.search_bar.clone()),
             Section::Volumes => Some(self.volumes.search_bar.clone()),
+            Section::Networks => Some(self.networks.search_bar.clone()),
             _ => None,
         }
     }
@@ -312,6 +319,7 @@ impl Window {
             containers: super::containers::ContainersPage::new(ctx.clone()),
             images: super::images::ImagesPage::new(ctx.clone()),
             volumes: super::volumes::VolumesPage::new(ctx.clone()),
+            networks: super::networks::NetworksPage::new(ctx.clone()),
         };
 
         let this = Rc::new(Self {

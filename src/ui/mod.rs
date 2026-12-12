@@ -9,6 +9,7 @@ pub mod files;
 pub mod image_details;
 pub mod images;
 pub mod logs;
+pub mod networks;
 pub mod run_dialog;
 pub mod stats;
 pub mod terminal;
