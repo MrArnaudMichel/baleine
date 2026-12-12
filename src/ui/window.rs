@@ -12,18 +12,21 @@ use std::rc::Rc;
 pub enum Section {
     Containers,
     Images,
+    Volumes,
 }
 
 impl Section {
-    pub const ALL: [Section; 2] = [
+    pub const ALL: [Section; 3] = [
         Section::Containers,
         Section::Images,
+        Section::Volumes,
     ];
 
     fn title(self) -> String {
         match self {
             Section::Containers => gettext("Containers"),
             Section::Images => gettext("Images"),
+            Section::Volumes => gettext("Volumes"),
         }
     }
 
@@ -31,6 +34,7 @@ impl Section {
         match self {
             Section::Containers => "container-symbolic",
             Section::Images => "image-layers-symbolic",
+            Section::Volumes => "volume-symbolic",
         }
     }
 
@@ -42,6 +46,7 @@ impl Section {
 struct Pages {
     containers: Rc<super::containers::ContainersPage>,
     images: Rc<super::images::ImagesPage>,
+    volumes: Rc<super::volumes::VolumesPage>,
 }
 
 impl Pages {
@@ -49,6 +54,7 @@ impl Pages {
         match s {
             Section::Containers => self.containers.page.clone(),
             Section::Images => self.images.page.clone(),
+            Section::Volumes => self.volumes.page.clone(),
         }
     }
 
@@ -56,6 +62,7 @@ impl Pages {
         match s {
             Section::Containers => Some(self.containers.search_bar.clone()),
             Section::Images => Some(self.images.search_bar.clone()),
+            Section::Volumes => Some(self.volumes.search_bar.clone()),
             _ => None,
         }
     }
@@ -304,6 +311,7 @@ impl Window {
         let pages = Pages {
             containers: super::containers::ContainersPage::new(ctx.clone()),
             images: super::images::ImagesPage::new(ctx.clone()),
+            volumes: super::volumes::VolumesPage::new(ctx.clone()),
         };
 
         let this = Rc::new(Self {

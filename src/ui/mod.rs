@@ -12,6 +12,7 @@ pub mod logs;
 pub mod run_dialog;
 pub mod stats;
 pub mod terminal;
+pub mod volumes;
 pub mod widgets;
 pub mod window;
 
