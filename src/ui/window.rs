@@ -16,16 +16,18 @@ pub enum Section {
     Networks,
     Builds,
     Hub,
+    Engine,
 }
 
 impl Section {
-    pub const ALL: [Section; 6] = [
+    pub const ALL: [Section; 7] = [
         Section::Containers,
         Section::Images,
         Section::Volumes,
         Section::Networks,
         Section::Builds,
         Section::Hub,
+        Section::Engine,
     ];
 
     fn title(self) -> String {
@@ -36,6 +38,7 @@ impl Section {
             Section::Networks => gettext("Networks"),
             Section::Builds => gettext("Builds"),
             Section::Hub => gettext("Docker Hub"),
+            Section::Engine => gettext("Engine"),
         }
     }
 
@@ -47,6 +50,7 @@ impl Section {
             Section::Networks => "network-symbolic",
             Section::Builds => "build-symbolic",
             Section::Hub => "hub-symbolic",
+            Section::Engine => "engine-symbolic",
         }
     }
 
@@ -62,6 +66,7 @@ struct Pages {
     networks: Rc<super::networks::NetworksPage>,
     builds: Rc<super::builds::BuildsPage>,
     hub: Rc<super::hub::HubPage>,
+    engine: Rc<super::engine_page::EnginePage>,
 }
 
 impl Pages {
@@ -73,6 +78,7 @@ impl Pages {
             Section::Networks => self.networks.page.clone(),
             Section::Builds => self.builds.page.clone(),
             Section::Hub => self.hub.page.clone(),
+            Section::Engine => self.engine.page.clone(),
         }
     }
 
@@ -338,6 +344,7 @@ impl Window {
             networks: super::networks::NetworksPage::new(ctx.clone()),
             builds: super::builds::BuildsPage::new(ctx.clone()),
             hub: super::hub::HubPage::new(ctx.clone()),
+            engine: super::engine_page::EnginePage::new(ctx.clone()),
         };
 
         let this = Rc::new(Self {

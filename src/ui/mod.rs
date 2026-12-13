@@ -6,6 +6,7 @@ pub mod builds;
 pub mod container_details;
 pub mod containers;
 pub mod dialogs;
+pub mod engine_page;
 pub mod files;
 pub mod hub;
 pub mod image_details;
