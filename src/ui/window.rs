@@ -14,14 +14,16 @@ pub enum Section {
     Images,
     Volumes,
     Networks,
+    Builds,
 }
 
 impl Section {
-    pub const ALL: [Section; 4] = [
+    pub const ALL: [Section; 5] = [
         Section::Containers,
         Section::Images,
         Section::Volumes,
         Section::Networks,
+        Section::Builds,
     ];
 
     fn title(self) -> String {
@@ -30,6 +32,7 @@ impl Section {
             Section::Images => gettext("Images"),
             Section::Volumes => gettext("Volumes"),
             Section::Networks => gettext("Networks"),
+            Section::Builds => gettext("Builds"),
         }
     }
 
@@ -39,6 +42,7 @@ impl Section {
             Section::Images => "image-layers-symbolic",
             Section::Volumes => "volume-symbolic",
             Section::Networks => "network-symbolic",
+            Section::Builds => "build-symbolic",
         }
     }
 
@@ -52,6 +56,7 @@ struct Pages {
     images: Rc<super::images::ImagesPage>,
     volumes: Rc<super::volumes::VolumesPage>,
     networks: Rc<super::networks::NetworksPage>,
+    builds: Rc<super::builds::BuildsPage>,
 }
 
 impl Pages {
@@ -61,6 +66,7 @@ impl Pages {
             Section::Images => self.images.page.clone(),
             Section::Volumes => self.volumes.page.clone(),
             Section::Networks => self.networks.page.clone(),
+            Section::Builds => self.builds.page.clone(),
         }
     }
 
@@ -320,6 +326,7 @@ impl Window {
             images: super::images::ImagesPage::new(ctx.clone()),
             volumes: super::volumes::VolumesPage::new(ctx.clone()),
             networks: super::networks::NetworksPage::new(ctx.clone()),
+            builds: super::builds::BuildsPage::new(ctx.clone()),
         };
 
         let this = Rc::new(Self {
