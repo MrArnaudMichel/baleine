@@ -15,15 +15,17 @@ pub enum Section {
     Volumes,
     Networks,
     Builds,
+    Hub,
 }
 
 impl Section {
-    pub const ALL: [Section; 5] = [
+    pub const ALL: [Section; 6] = [
         Section::Containers,
         Section::Images,
         Section::Volumes,
         Section::Networks,
         Section::Builds,
+        Section::Hub,
     ];
 
     fn title(self) -> String {
@@ -33,6 +35,7 @@ impl Section {
             Section::Volumes => gettext("Volumes"),
             Section::Networks => gettext("Networks"),
             Section::Builds => gettext("Builds"),
+            Section::Hub => gettext("Docker Hub"),
         }
     }
 
@@ -43,6 +46,7 @@ impl Section {
             Section::Volumes => "volume-symbolic",
             Section::Networks => "network-symbolic",
             Section::Builds => "build-symbolic",
+            Section::Hub => "hub-symbolic",
         }
     }
 
@@ -57,6 +61,7 @@ struct Pages {
     volumes: Rc<super::volumes::VolumesPage>,
     networks: Rc<super::networks::NetworksPage>,
     builds: Rc<super::builds::BuildsPage>,
+    hub: Rc<super::hub::HubPage>,
 }
 
 impl Pages {
@@ -67,6 +72,7 @@ impl Pages {
             Section::Volumes => self.volumes.page.clone(),
             Section::Networks => self.networks.page.clone(),
             Section::Builds => self.builds.page.clone(),
+            Section::Hub => self.hub.page.clone(),
         }
     }
 
@@ -76,6 +82,10 @@ impl Pages {
             Section::Images => Some(self.images.search_bar.clone()),
             Section::Volumes => Some(self.volumes.search_bar.clone()),
             Section::Networks => Some(self.networks.search_bar.clone()),
+            Section::Hub => {
+                self.hub.focus();
+                None
+            }
             _ => None,
         }
     }
@@ -327,6 +337,7 @@ impl Window {
             volumes: super::volumes::VolumesPage::new(ctx.clone()),
             networks: super::networks::NetworksPage::new(ctx.clone()),
             builds: super::builds::BuildsPage::new(ctx.clone()),
+            hub: super::hub::HubPage::new(ctx.clone()),
         };
 
         let this = Rc::new(Self {
