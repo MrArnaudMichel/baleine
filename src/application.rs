@@ -74,6 +74,16 @@ fn setup_actions(app: &adw::Application) {
     app.set_accels_for_action("app.quit", &["<Control>q"]);
     app.set_accels_for_action("window.close", &["<Control>w"]);
 
+    let prefs = gio::SimpleAction::new("preferences", None);
+    prefs.connect_activate(|_, _| {
+        let ctx = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx()));
+        if let Some(ctx) = ctx {
+            crate::ui::preferences::open(&ctx);
+        }
+    });
+    app.add_action(&prefs);
+    app.set_accels_for_action("app.preferences", &["<Control>comma"]);
+
     let about = gio::SimpleAction::new("about", None);
     let a = app.clone();
     about.connect_activate(move |_, _| show_about(&a));
