@@ -50,6 +50,7 @@ pub fn run() -> glib::ExitCode {
         }
         let win = Window::new(app);
         win.window.present();
+        crate::debug::maybe_run(&win.window);
         WINDOW.with(|w| *w.borrow_mut() = Some(win));
     });
 

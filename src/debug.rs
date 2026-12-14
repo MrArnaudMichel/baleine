@@ -1,0 +1,172 @@
+//! Scripted screenshots for development and documentation.
+//!
+//! Set `BALEINE_SHOTS` to a `;`-separated script and `BALEINE_SHOT_DIR` to an
+//! output folder. Commands:
+//!   `wait:<ms>`        pause
+//!   `section:<n>`      activate `win.section` n
+//!   `action:<name>`    activate a window/app action (e.g. `win.run`)
+//!   `row[:<title>]`    activate the first activatable row (with that title)
+//!   `tab:<name>`       switch the visible page's view stack
+//!   `shot:<name>`      save `<dir>/<name>.png`
+//!   `back`             pop the navigation stack / close the top dialog
+//!   `size:<w>x<h>`     resize the window
+//!   `quit`             exit
+
+use adw::prelude::*;
+use gtk::glib;
+
+pub fn maybe_run(window: &adw::ApplicationWindow) {
+    let Ok(script) = std::env::var("BALEINE_SHOTS") else {
+        return;
+    };
+    let dir = std::env::var("BALEINE_SHOT_DIR").unwrap_or_else(|_| ".".into());
+    let cmds: Vec<String> = script
+        .split(';')
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .collect();
+    let window = window.clone();
+    glib::spawn_future_local(async move {
+        glib::timeout_future(std::time::Duration::from_millis(1500)).await;
+        for cmd in cmds {
+            let (name, arg) = cmd.split_once(':').unwrap_or((cmd.as_str(), ""));
+            match name {
+                "wait" => {
+                    glib::timeout_future(std::time::Duration::from_millis(
+                        arg.parse().unwrap_or(500),
+                    ))
+                    .await
+                }
+                "section" => {
+                    let _ = WidgetExt::activate_action(
+                        &window,
+                        "win.section",
+                        Some(&arg.parse::<i32>().unwrap_or(0).to_variant()),
+                    );
+                }
+                "action" => {
+                    if let Err(e) = WidgetExt::activate_action(&window, arg, None) {
+                        eprintln!("baleine: action {arg} failed: {e}");
+                    }
+                }
+                "row" => {
+                    if let Some(row) = find(&window.clone().upcast(), &|w| {
+                        w.downcast_ref::<adw::ActionRow>()
+                            .map(|r| {
+                                r.is_activatable()
+                                    && r.is_mapped()
+                                    && (arg.is_empty() || r.title() == arg)
+                            })
+                            .unwrap_or(false)
+                    }) {
+                        ActionRowExt::activate(&row.downcast::<adw::ActionRow>().unwrap());
+                    }
+                }
+                "tab" => {
+                    if let Some(stack) = find_last(&window.clone().upcast(), &|w| {
+                        w.downcast_ref::<adw::ViewStack>()
+                            .map(|s| s.is_mapped())
+                            .unwrap_or(false)
+                    }) {
+                        stack
+                            .downcast::<adw::ViewStack>()
+                            .unwrap()
+                            .set_visible_child_name(arg);
+                    }
+                }
+                "back" => {
+                    if let Some(d) = window.visible_dialog() {
+                        d.force_close();
+                    } else if let Some(nav) = find_last(&window.clone().upcast(), &|w| {
+                        w.downcast_ref::<adw::NavigationView>()
+                            .map(|n| n.is_mapped())
+                            .unwrap_or(false)
+                    }) {
+                        nav.downcast::<adw::NavigationView>().unwrap().pop();
+                    }
+                }
+                "size" => {
+                    if let Some((w, h)) = arg.split_once('x') {
+                        window
+                            .set_default_size(w.parse().unwrap_or(1180), h.parse().unwrap_or(760));
+                    }
+                }
+                "type" => {
+                    if let Some(e) = find_last(&window.clone().upcast(), &|w| {
+                        w.downcast_ref::<gtk::SearchEntry>()
+                            .map(|s| s.is_mapped())
+                            .unwrap_or(false)
+                    }) {
+                        e.downcast::<gtk::SearchEntry>().unwrap().set_text(arg);
+                    }
+                }
+                "dialog" => eprintln!(
+                    "baleine: visible dialog = {:?}",
+                    window.visible_dialog().map(|d| d.title())
+                ),
+                "shot" => {
+                    // The paintable can be empty while a frame is pending: retry.
+                    let path = format!("{dir}/{arg}.png");
+                    for _ in 0..20 {
+                        if save(&window, &path) {
+                            break;
+                        }
+                        glib::timeout_future(std::time::Duration::from_millis(250)).await;
+                    }
+                }
+                "quit" => {
+                    if let Some(a) = window.application() {
+                        a.quit()
+                    }
+                }
+                _ => eprintln!("baleine: unknown shot command {cmd}"),
+            }
+            glib::timeout_future(std::time::Duration::from_millis(150)).await;
+        }
+    });
+}
+
+fn find(w: &gtk::Widget, pred: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
+    if pred(w) {
+        return Some(w.clone());
+    }
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = find(&c, pred) {
+            return Some(found);
+        }
+        child = c.next_sibling();
+    }
+    None
+}
+
+fn find_last(w: &gtk::Widget, pred: &dyn Fn(&gtk::Widget) -> bool) -> Option<gtk::Widget> {
+    let mut result = None;
+    let mut child = w.first_child();
+    while let Some(c) = child {
+        if let Some(found) = find_last(&c, pred) {
+            result = Some(found);
+        }
+        child = c.next_sibling();
+    }
+    result.or_else(|| pred(w).then(|| w.clone()))
+}
+
+fn save(window: &adw::ApplicationWindow, path: &str) -> bool {
+    let paintable = gtk::WidgetPaintable::new(Some(window));
+    let (w, h) = (window.width() as f64, window.height() as f64);
+    let snapshot = gtk::Snapshot::new();
+    paintable.snapshot(&snapshot, w, h);
+    let Some(node) = snapshot.to_node() else {
+        return false;
+    };
+    let Some(renderer) = window.native().and_then(|n| n.renderer()) else {
+        return false;
+    };
+    let texture = renderer.render_texture(&node, None);
+    match texture.save_to_png(path) {
+        Ok(_) => eprintln!("baleine: saved {path}"),
+        Err(e) => eprintln!("baleine: cannot save {path}: {e}"),
+    }
+    true
+}

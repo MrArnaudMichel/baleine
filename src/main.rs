@@ -1,6 +1,7 @@
 mod api;
 mod application;
 mod config;
+mod debug;
 mod engine;
 mod format;
 mod runtime;
