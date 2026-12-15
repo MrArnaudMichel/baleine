@@ -10,5 +10,7 @@
     <file preprocess="xml-stripblanks">icons/scalable/actions/engine-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/network-symbolic.svg</file>
     <file preprocess="xml-stripblanks">icons/scalable/actions/bulb-symbolic.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/fr.arnaudmichel.baleine.svg">icons/hicolor/scalable/apps/fr.arnaudmichel.baleine.svg</file>
+    <file preprocess="xml-stripblanks" alias="icons/scalable/apps/fr.arnaudmichel.baleine-symbolic.svg">icons/hicolor/symbolic/apps/fr.arnaudmichel.baleine-symbolic.svg</file>
   </gresource>
 </gresources>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Bottom edge, as in the GNOME HIG template: 8 px under the body (y 108..116), as thick as in GNOME Software,
+       horizontal gradient darkest at the ends with a light reflection at 3.6 % / 96.4 %.
+       It starts below the spout so it never shows through the hook. -->
+  <!-- Colors: GNOME palette blues (face Blue 2 → 3, edge Blue 5, reflection Blue 4, ends #144889 = Blue 5 darkened). -->
+  <linearGradient id="side" x1="8" y1="0" x2="104" y2="0" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#144889"/>
+    <stop offset="0.0357" stop-color="#1c71d8"/>
+    <stop offset="0.0714" stop-color="#1a5fb4"/>
+    <stop offset="0.9286" stop-color="#1a5fb4"/>
+    <stop offset="0.9643" stop-color="#1c71d8"/>
+    <stop offset="1" stop-color="#144889"/>
+  </linearGradient>
+  <linearGradient id="face" x1="0" y1="28" x2="0" y2="108" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#62a0ea"/>
+    <stop offset="1" stop-color="#3584e4"/>
+  </linearGradient>
+  <rect x="8" y="56" width="96" height="60" rx="8" fill="url(#side)"/>
+  <path d="M 16 28 H 71.5 V 36 A 16.5 16.5 0 0 0 88 52.5 H 93 V 47.5 H 88 A 11.5 11.5 0 0 1 76.5 36 V 28 H 82 C 90 28 97 31 97 38 C 97 31 104 28 112 28 H 117.5 V 36 A 11.5 11.5 0 0 1 106 47.5 H 104 V 100 A 8 8 0 0 1 96 108 H 16 A 8 8 0 0 1 8 100 V 36 A 8 8 0 0 1 16 28 Z" fill="url(#face)"/>
+</svg>
