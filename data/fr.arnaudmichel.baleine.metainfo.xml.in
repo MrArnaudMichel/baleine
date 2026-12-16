@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>fr.arnaudmichel.baleine</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name translate="no">Baleine</name>
+  <summary>Manage your Docker and Podman containers</summary>
+  <description>
+    <p>Baleine is a native GNOME application to manage the containers, images, volumes and networks of a Docker or Podman engine running on your computer.</p>
+    <p>Features:</p>
+    <ul>
+      <li>Start, stop, pause, restart and delete containers, one at a time or in bulk</li>
+      <li>Compose projects grouped together</li>
+      <li>Live logs with colors and search, an interactive terminal, a file browser and resource charts</li>
+      <li>Run containers with ports, volumes, environment variables and resource limits</li>
+      <li>Pull, push, tag, save, load, build and inspect images</li>
+      <li>Search Docker Hub</li>
+      <li>Volumes, networks, disk usage and clean-up</li>
+      <li>Docker contexts, rootless Docker and Podman support</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">fr.arnaudmichel.baleine.desktop</launchable>
+  <translation type="gettext">baleine</translation>
+  <developer id="fr.arnaudmichel">
+    <name translate="no">Arnaud Michel</name>
+  </developer>
+  <url type="homepage">https://baleine.arnaudmichel.fr</url>
+  <url type="bugtracker">https://github.com/MrArnaudMichel/baleine/issues</url>
+  <url type="vcs-browser">https://github.com/MrArnaudMichel/baleine</url>
+  <url type="translate">https://github.com/MrArnaudMichel/baleine/tree/main/po</url>
+  <screenshots>
+    <screenshot type="default">
+      <caption>Containers, grouped by Compose project</caption>
+      <image>https://raw.githubusercontent.com/MrArnaudMichel/baleine/main/data/screenshots/containers.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Live container logs</caption>
+      <image>https://raw.githubusercontent.com/MrArnaudMichel/baleine/main/data/screenshots/d-logs.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Resource usage charts</caption>
+      <image>https://raw.githubusercontent.com/MrArnaudMichel/baleine/main/data/screenshots/d-stats.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Images</caption>
+      <image>https://raw.githubusercontent.com/MrArnaudMichel/baleine/main/data/screenshots/images.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Container engine information and disk usage</caption>
+      <image>https://raw.githubusercontent.com/MrArnaudMichel/baleine/main/data/screenshots/engine.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+  <branding>
+    <color type="primary" scheme_preference="light">#62a0ea</color>
+    <color type="primary" scheme_preference="dark">#1a5fb4</color>
+  </branding>
+  <releases>
+    <release version="0.1.0" date="2026-12-16">
+      <description>
+        <p>First release.</p>
+      </description>
+    </release>
+  </releases>
+</component>

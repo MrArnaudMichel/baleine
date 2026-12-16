@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Baleine
+GenericName=Container Manager
+Comment=Manage Docker and Podman containers, images, volumes and networks
+Exec=baleine
+Icon=fr.arnaudmichel.baleine
+Terminal=false
+Type=Application
+Categories=Development;GTK;GNOME;
+Keywords=docker;container;podman;compose;image;volume;network;
+StartupNotify=true
+DBusActivatable=false

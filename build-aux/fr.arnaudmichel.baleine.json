@@ -1,0 +1,85 @@
+{
+  "id": "fr.arnaudmichel.baleine",
+  "runtime": "org.gnome.Platform",
+  "runtime-version": "51",
+  "sdk": "org.gnome.Sdk",
+  "sdk-extensions": ["org.freedesktop.Sdk.Extension.rust-stable"],
+  "command": "baleine",
+  "separate-locales": false,
+  "finish-args": [
+    "--share=ipc",
+    "--socket=fallback-x11",
+    "--socket=wayland",
+    "--device=dri",
+    "--share=network",
+    "--filesystem=/run/docker.sock",
+    "--filesystem=xdg-run/docker.sock",
+    "--filesystem=xdg-run/podman:create",
+    "--filesystem=/run/podman",
+    "--filesystem=~/.docker:ro",
+    "--filesystem=home:ro",
+    "--talk-name=org.freedesktop.Flatpak"
+  ],
+  "build-options": {
+    "append-path": "/usr/lib/sdk/rust-stable/bin",
+    "env": {
+      "CARGO_HOME": "/run/build/baleine/cargo",
+      "CARGO_NET_OFFLINE": "true",
+      "RUST_BACKTRACE": "1"
+    }
+  },
+  "cleanup": [
+    "/include",
+    "/lib/pkgconfig",
+    "/share/gir-1.0",
+    "/share/vala",
+    "*.a",
+    "*.la"
+  ],
+  "modules": [
+    {
+      "name": "vte",
+      "buildsystem": "meson",
+      "config-opts": [
+        "-Dgtk3=false",
+        "-Dgtk4=true",
+        "-Dgir=false",
+        "-Dvapi=false",
+        "-Dglade=false",
+        "-Ddocs=false",
+        "-Dapp=false",
+        "-D_systemd=false"
+      ],
+      "cleanup": ["/bin", "/libexec", "/share/applications", "/share/glade", "/etc"],
+      "sources": [
+        {
+          "type": "archive",
+          "url": "https://download.gnome.org/sources/vte/0.84/vte-0.84.3.tar.xz",
+          "sha256": "eb3cfccf16d394956ab3f339115aa20b0c736ffbd279daf980a660deb70f985d"
+        }
+      ]
+    },
+    {
+      "name": "baleine",
+      "buildsystem": "simple",
+      "build-commands": [
+        "cargo --offline build --release --features terminal",
+        "install -Dm755 target/release/baleine -t /app/bin/",
+        "install -d /app/share/applications /app/share/metainfo",
+        "msgfmt --desktop --template data/fr.arnaudmichel.baleine.desktop.in -d po -o /app/share/applications/fr.arnaudmichel.baleine.desktop",
+        "msgfmt --xml --template data/fr.arnaudmichel.baleine.metainfo.xml.in -d po -o /app/share/metainfo/fr.arnaudmichel.baleine.metainfo.xml",
+        "install -Dm644 data/icons/hicolor/scalable/apps/fr.arnaudmichel.baleine.svg -t /app/share/icons/hicolor/scalable/apps/",
+        "install -Dm644 data/icons/hicolor/symbolic/apps/fr.arnaudmichel.baleine-symbolic.svg -t /app/share/icons/hicolor/symbolic/apps/",
+        "for lang in $(cat po/LINGUAS); do install -d /app/share/locale/$lang/LC_MESSAGES; msgfmt --check po/$lang.po -o /app/share/locale/$lang/LC_MESSAGES/baleine.mo; done"
+      ],
+      "sources": [
+        {
+          "type": "dir",
+          "path": "..",
+          "skip": ["target", ".flatpak-builder", "build-dir", "repo", ".git", ".idea", "build-aux/cargo-sources.json"]
+        },
+        "cargo-sources.json"
+      ]
+    }
+  ]
+}
