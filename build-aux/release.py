@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tag a release and prepare the files of the Flathub submission.
 
-    build-aux/release.py [VERSION] [--push] [--check]
+    build-aux/release.py [VERSION] [--push]
+    build-aux/release.py --check
 
 VERSION defaults to the version in Cargo.toml and must match it, as well as
 the first <release> of the AppStream metainfo. The script:
@@ -19,14 +20,19 @@ the first <release> of the AppStream metainfo. The script:
          through pull requests).
 
 On GitHub, .github/workflows/release.yml runs this script with --push on
-every push to main whose Cargo.toml version has no tag yet.
---check  builds the submission manifest with org.flatpak.Builder, from the
-         local clone (no push needed), and runs flatpak-builder-lint on the
-         manifest and on the resulting repository.
+every push to main whose Cargo.toml version has no tag yet: the tag is
+created there, on the squash commit, never locally.
+
+--check  creates no tag and works on any branch: it runs the checks of step 1
+         (except the branch), builds HEAD from the local clone with
+         org.flatpak.Builder as Flathub does (screenshots mirrored into the
+         OSTree repository), then runs flatpak-builder-lint on the submission
+         manifest and on the repository. Everything is in flathub/.check/.
 """
 
 import argparse
 import json
+import platform
 import shutil
 import subprocess
 import sys
@@ -45,6 +51,7 @@ CARGO_SOURCES = ROOT / "build-aux" / "cargo-sources.json"
 OUT = ROOT / "flathub"
 BUILDER = ["flatpak", "run", "org.flatpak.Builder"]
 LINT = ["flatpak", "run", "--command=flatpak-builder-lint", "org.flatpak.Builder"]
+OSTREE = ["flatpak", "run", "--command=ostree", "org.flatpak.Builder"]
 
 
 def fail(message):
@@ -81,11 +88,11 @@ def check_versions(version):
     return version
 
 
-def check_tree():
+def check_tree(require_main=True):
     if git("status", "--porcelain", "--untracked-files=no"):
-        fail("the working tree has uncommitted changes")
+        fail("the working tree has uncommitted changes (only committed files are built)")
     branch = git("branch", "--show-current")
-    if branch != "main":
+    if require_main and branch != "main":
         fail(f"HEAD is on '{branch or 'a detached HEAD'}', not on main")
 
     run("cargo", "metadata", "--locked", "--format-version", "1", capture=True)
@@ -116,6 +123,7 @@ def make_tag(version):
 
 
 def submission_manifest(url, tag, commit):
+    """The manifest of build-aux/, its "dir" source replaced by a Git one."""
     manifest = json.loads(MANIFEST.read_text())
     module = next((m for m in manifest["modules"]
                    if isinstance(m, dict) and m.get("name") == MODULE), None)
@@ -123,7 +131,11 @@ def submission_manifest(url, tag, commit):
         fail(f"no module '{MODULE}' in {MANIFEST.relative_to(ROOT)}")
     sources = [s for s in module["sources"]
                if not (isinstance(s, dict) and s.get("type") == "dir")]
-    module["sources"] = [{"type": "git", "url": url, "tag": tag, "commit": commit}] + sources
+    git_source = {"type": "git", "url": url}
+    if tag:
+        git_source["tag"] = tag
+    git_source["commit"] = commit
+    module["sources"] = [git_source] + sources
     return manifest
 
 
@@ -137,17 +149,30 @@ def write_manifest(directory, manifest):
     return path
 
 
-def check_build(tag, commit, manifest_path):
-    # Same manifest, but fetching the tag from the local clone, so the build
-    # tests exactly what was tagged without needing the push.
+def check_build(version):
+    commit = git("rev-parse", "HEAD")
     check_dir = OUT / ".check"
-    local = write_manifest(check_dir, submission_manifest(ROOT.as_uri(), tag, commit))
+    # Linted: the manifest as it will be submitted (the tag does not exist
+    # yet, it is only checked by flatpak-builder, not by the linter).
+    manifest = write_manifest(check_dir, submission_manifest(UPSTREAM, f"v{version}", commit))
+    # Built: the same manifest fetching HEAD from the local clone, so
+    # nothing has to be pushed.
+    local = check_dir / "local.json"
+    local.write_text(json.dumps(submission_manifest(ROOT.as_uri(), None, commit), indent=2) + "\n")
+
     run(*BUILDER, "--force-clean", "--sandbox", "--user", "--install-deps-from=flathub",
-        "--ccache", "--state-dir=.flatpak-builder", "--repo=repo", "build-dir", local.name,
-        cwd=check_dir)
-    run(*LINT, "manifest", str(manifest_path))
-    # Fails with appstream-*screenshots* as long as the GitHub repository is
-    # private: the screenshot URLs of the metainfo cannot be downloaded.
+        "--ccache", "--mirror-screenshots-url=https://dl.flathub.org/media/",
+        "--state-dir=.flatpak-builder", "--repo=repo", "build-dir", local.name, cwd=check_dir)
+    # Flathub serves the mirrored screenshots from this OSTree branch; without
+    # it the repo lint reports appstream-screenshots-not-mirrored-in-ostree.
+    run(*OSTREE, "commit", "--repo=repo", "--canonical-permissions",
+        f"--branch=screenshots/{platform.machine()}", "build-dir/files/share/app-info/media",
+        capture=True, cwd=check_dir)
+    print(f"Built {commit} in {check_dir.relative_to(ROOT)}/")
+
+    # The linter exits with 1 on errors only; the expected warning is
+    # finish-args-flatpak-spawn-access (exception requested in the PR).
+    run(*LINT, "manifest", manifest.name, cwd=check_dir)
     run(*LINT, "repo", "repo", cwd=check_dir)
 
 
@@ -156,18 +181,22 @@ def main():
     parser.add_argument("version", nargs="?", help="defaults to the version in Cargo.toml")
     parser.add_argument("--push", action="store_true", help="push the tag to origin")
     parser.add_argument("--check", action="store_true",
-                        help="build and lint the submission with org.flatpak.Builder")
+                        help="build HEAD and lint it like Flathub, without tagging")
     args = parser.parse_args()
+    if args.check and args.push:
+        parser.error("--check creates no tag, there is nothing to push")
 
     version = check_versions(args.version)
-    check_tree()
+    check_tree(require_main=not args.check)
+    if args.check:
+        check_build(version)
+        print("Build and lint passed")
+        return
+
     tag, commit = make_tag(version)
-    manifest_path = write_manifest(OUT, submission_manifest(UPSTREAM, tag, commit))
+    write_manifest(OUT, submission_manifest(UPSTREAM, tag, commit))
     print(f"Submission files written to {OUT.relative_to(ROOT)}/ ({tag} = {commit})")
 
-    if args.check:
-        check_build(tag, commit, manifest_path)
-        print("Build and lint passed")
     if args.push:
         run("git", "push", "origin", tag)
     else:
