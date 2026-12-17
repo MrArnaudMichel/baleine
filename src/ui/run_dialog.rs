@@ -69,7 +69,14 @@ fn entry(placeholder: &str, text: &str, width: i32) -> gtk::Entry {
 fn editable_list() -> gtk::ListBox {
     let l = widgets::boxed_list();
     l.set_valign(gtk::Align::Start);
+    // An empty boxed list still draws its frame, a thin line under the
+    // group header: show it only once it has rows.
+    l.set_visible(false);
     l
+}
+
+fn sync_visible(list: &gtk::ListBox) {
+    list.set_visible(list.row_at_index(0).is_some());
 }
 
 fn list_row(content: &gtk::Box) -> gtk::ListBoxRow {
@@ -307,11 +314,13 @@ impl RunDialog {
         b.append(&remove);
         let row = list_row(&b);
         self.ports_list.append(&row);
+        sync_visible(&self.ports_list);
         let r2 = row.clone();
         let w = Rc::downgrade(self);
         remove.connect_clicked(move |_| {
             if let Some(w) = w.upgrade() {
                 w.ports_list.remove(&r2);
+                sync_visible(&w.ports_list);
                 w.ports.borrow_mut().retain(|p| p.row != r2);
             }
         });
@@ -340,11 +349,13 @@ impl RunDialog {
         b.append(&remove);
         let row = list_row(&b);
         self.volumes_list.append(&row);
+        sync_visible(&self.volumes_list);
         let r2 = row.clone();
         let w = Rc::downgrade(self);
         remove.connect_clicked(move |_| {
             if let Some(w) = w.upgrade() {
                 w.volumes_list.remove(&r2);
+                sync_visible(&w.volumes_list);
                 w.volumes.borrow_mut().retain(|v| v.row != r2);
             }
         });
@@ -384,11 +395,13 @@ impl RunDialog {
         b.append(&remove);
         let row = list_row(&b);
         self.env_list.append(&row);
+        sync_visible(&self.env_list);
         let r2 = row.clone();
         let w = Rc::downgrade(self);
         remove.connect_clicked(move |_| {
             if let Some(w) = w.upgrade() {
                 w.env_list.remove(&r2);
+                sync_visible(&w.env_list);
                 w.env.borrow_mut().retain(|e| e.row != r2);
             }
         });
