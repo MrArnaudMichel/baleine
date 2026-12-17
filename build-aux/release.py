@@ -155,10 +155,14 @@ def check_build(version):
     # Linted: the manifest as it will be submitted (the tag does not exist
     # yet, it is only checked by flatpak-builder, not by the linter).
     manifest = write_manifest(check_dir, submission_manifest(UPSTREAM, f"v{version}", commit))
-    # Built: the same manifest fetching HEAD from the local clone, so
-    # nothing has to be pushed.
+    # Built: the same manifest fetching HEAD from a bare clone of the local
+    # repository, so nothing has to be pushed. A sandboxed build only accepts
+    # local URLs inside the manifest directory, hence the clone.
+    clone = check_dir / "baleine.git"
+    shutil.rmtree(clone, ignore_errors=True)
+    run("git", "clone", "--bare", "--quiet", str(ROOT), str(clone))
     local = check_dir / "local.json"
-    local.write_text(json.dumps(submission_manifest(ROOT.as_uri(), None, commit), indent=2) + "\n")
+    local.write_text(json.dumps(submission_manifest(clone.as_uri(), None, commit), indent=2) + "\n")
 
     run(*BUILDER, "--force-clean", "--sandbox", "--user", "--install-deps-from=flathub",
         "--ccache", "--mirror-screenshots-url=https://dl.flathub.org/media/",
