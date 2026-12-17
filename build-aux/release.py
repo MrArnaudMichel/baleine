@@ -31,7 +31,6 @@ created there, on the squash commit, never locally.
 """
 
 import argparse
-import gzip
 import json
 import platform
 import shutil
@@ -54,11 +53,6 @@ BUILDER = ["flatpak", "run", "org.flatpak.Builder"]
 LINT = ["flatpak", "run", "--command=flatpak-builder-lint", "org.flatpak.Builder"]
 OSTREE = ["flatpak", "run", "--command=ostree", "org.flatpak.Builder"]
 FLATHUB_MEDIA = "https://dl.flathub.org/media/"
-# appstreamcli 1.2 writes mirrored media as paths relative to the catalogue's
-# media_baseurl, while flatpak-builder-lint compares the paths themselves with
-# the Flathub media URL. The Flathub pipeline skips this check for test
-# builds, so it only fails locally.
-LOCAL_MIRROR_ERRORS = {"appstream-external-screenshot-url", "appstream-remote-icon-not-mirrored"}
 
 
 def fail(message):
@@ -172,7 +166,10 @@ def check_build(version):
     local.write_text(json.dumps(submission_manifest(clone.as_uri(), None, commit), indent=2) + "\n")
 
     run(*BUILDER, "--force-clean", "--sandbox", "--user", "--install-deps-from=flathub",
-        "--ccache", f"--mirror-screenshots-url={FLATHUB_MEDIA}",
+        # Like flathub-build: mirror the screenshots, and write full media URLs
+        # in the catalogue (the default policy writes paths relative to
+        # media_baseurl, which the linter rejects).
+        "--ccache", "--compose-url-policy=full", f"--mirror-screenshots-url={FLATHUB_MEDIA}",
         "--state-dir=.flatpak-builder", "--repo=repo", "build-dir", local.name, cwd=check_dir)
     # Flathub serves the mirrored screenshots from this OSTree branch; without
     # it the repo lint reports appstream-screenshots-not-mirrored-in-ostree.
@@ -184,22 +181,15 @@ def check_build(version):
     # The expected warning is finish-args-flatpak-spawn-access (exception
     # requested in the PR); warnings do not fail the check.
     lint("manifest", manifest.name, check_dir)
-    catalogue = check_dir / "build-dir/files/share/app-info/xmls" / f"{APP_ID}.xml.gz"
-    with gzip.open(catalogue) as f:
-        mirrored = ET.parse(f).getroot().get("media_baseurl") == FLATHUB_MEDIA
-    lint("repo", "repo", check_dir, tolerated=LOCAL_MIRROR_ERRORS if mirrored else set())
+    lint("repo", "repo", check_dir)
 
 
-def lint(kind, target, cwd, tolerated=frozenset()):
+def lint(kind, target, cwd):
     result = subprocess.run([*LINT, kind, target], cwd=cwd, text=True, stdout=subprocess.PIPE)
     report = json.loads(result.stdout) if result.stdout.strip() else {}
     print(f"flatpak-builder-lint {kind}:")
     print(json.dumps(report, indent=4) if report else "  no errors, no warnings")
-    errors = set(report.get("errors", []))
-    if errors & tolerated:
-        print(f"  ignored (screenshots and icons mirrored under {FLATHUB_MEDIA}): "
-              + ", ".join(sorted(errors & tolerated)))
-    if errors - tolerated or (result.returncode != 0 and not errors):
+    if report.get("errors") or result.returncode != 0:
         fail(f"flatpak-builder-lint {kind} reported errors")
 
 
