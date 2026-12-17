@@ -188,7 +188,7 @@ answers, it connects to Podman.
 ## Design decisions and known limitations
 
 - **Application ID**: `fr.arnaudmichel.baleine`, on the `arnaudmichel.fr` domain (project site:
-  <https://baleine.arnaudmichel.fr>, code and issues: <https://github.com/MrArnaudMichel/baleine>).
+  <https://arnaudmichel.fr/projects/baleine>, code and issues: <https://github.com/MrArnaudMichel/baleine>).
 - **No VM**, so no global "Resources" settings: CPU/RAM limits are set per container at
   launch.
 - **Compose**: projects started with `docker compose` / `podman compose` are recognized and

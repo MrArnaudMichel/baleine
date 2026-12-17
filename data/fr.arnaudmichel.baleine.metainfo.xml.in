@@ -24,7 +24,7 @@
   <developer id="fr.arnaudmichel">
     <name translate="no">Arnaud Michel</name>
   </developer>
-  <url type="homepage">https://baleine.arnaudmichel.fr</url>
+  <url type="homepage">https://arnaudmichel.fr/projects/baleine</url>
   <url type="bugtracker">https://github.com/MrArnaudMichel/baleine/issues</url>
   <url type="vcs-browser">https://github.com/MrArnaudMichel/baleine</url>
   <url type="translate">https://github.com/MrArnaudMichel/baleine/tree/main/po</url>

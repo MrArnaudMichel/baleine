@@ -107,7 +107,7 @@ fn show_about(app: &adw::Application) {
             "Manage containers, images, volumes and networks of Docker or Podman, with a native GNOME interface.",
         ))
         .license_type(gtk::License::Gpl30)
-        .website("https://baleine.arnaudmichel.fr")
+        .website("https://arnaudmichel.fr/projects/baleine")
         .issue_url("https://github.com/MrArnaudMichel/baleine/issues")
         .build();
     about.add_credit_section(
