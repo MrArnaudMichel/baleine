@@ -203,7 +203,7 @@ impl FilesView {
             let icon = if e.is_dir {
                 "folder-symbolic"
             } else if e.is_link {
-                "emblem-symbolic-link-symbolic"
+                "insert-link-symbolic"
             } else {
                 "text-x-generic-symbolic"
             };

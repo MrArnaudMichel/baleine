@@ -145,7 +145,7 @@ impl ContainerDetails {
             &stats.widget,
             Some("stats"),
             &gettext("Stats"),
-            "utilities-system-monitor-symbolic",
+            "chart-symbolic",
         );
         toolbar.set_content(Some(&stack));
 
@@ -545,7 +545,7 @@ impl ContainerDetails {
         if self.running.get() {
             let row = adw::ButtonRow::builder()
                 .title(gettext("Show Processes"))
-                .start_icon_name("utilities-system-monitor-symbolic")
+                .start_icon_name("chart-symbolic")
                 .build();
             let ctx = self.ctx.clone();
             let id = self.id.clone();

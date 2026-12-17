@@ -139,7 +139,7 @@ impl BuildsPage {
                 ),
             );
             row.add_prefix(&gtk::Image::from_icon_name(if rec.success {
-                "emblem-ok-symbolic"
+                "object-select-symbolic"
             } else {
                 "dialog-error-symbolic"
             }));
