@@ -7,3 +7,6 @@
 # IDE
 /.idea/
 __pycache__/
+
+# Flathub submission files (build-aux/release.py)
+/flathub

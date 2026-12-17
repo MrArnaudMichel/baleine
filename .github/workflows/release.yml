@@ -1,0 +1,59 @@
+# Tag a release and publish the Flathub submission files.
+#
+# Runs on every push to main (a squash-merged pull request). When the version
+# in Cargo.toml has no tag yet, build-aux/release.py checks the release
+# (metainfo <release>, Cargo.lock, cargo-sources.json), creates the tag
+# v<version> and writes the Flathub manifest pointing to it; the manifest and
+# cargo-sources.json are attached to a GitHub Release. Without a version bump
+# the workflow does nothing.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # existing tags
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+            echo "v$version is already tagged: nothing to release." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Tag the release
+        if: steps.version.outputs.tagged != 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          build-aux/release.py "$VERSION" --push
+
+      - name: Publish the GitHub Release
+        if: steps.version.outputs.tagged != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            flathub/fr.arnaudmichel.baleine.json flathub/cargo-sources.json \
+            --title "Baleine $VERSION" \
+            --generate-notes
