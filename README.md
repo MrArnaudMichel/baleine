@@ -124,20 +124,6 @@ systemctl --user enable --now podman.socket      # or use rootless Podman
 In automatic mode, Baleine tries every known socket: if Docker denies access but Podman
 answers, it connects to Podman.
 
-## Design choices and limitations
-
-- **No VM**, so there are no global resource settings: CPU and memory limits are set per
-  container when it starts.
-- **Compose** projects started with `docker compose` or `podman compose` are recognized and
-  can be controlled, but Baleine does not run `compose up` itself.
-- **Terminal**: outside the Flatpak, without the `terminal` feature, a simpler console
-  replaces VTE.
-- **Starting and stopping the engine** goes through `flatpak-spawn --host`, with user
-  systemd or `pkexec systemctl` for system Docker. The commands can be changed in the
-  preferences.
-- Tested with **Podman 6.2** and its Docker-compatible API. Access to the system Docker socket
-  (`/run/docker.sock`) from the sandbox has not been tested yet.
-
 ## Development
 
 ```sh
