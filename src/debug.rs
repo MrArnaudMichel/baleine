@@ -86,6 +86,18 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         ActionRowExt::activate(&row);
                     }
                 }
+                // rowaction:<row title>|<action>: an action of a row's menu.
+                "rowaction" => {
+                    if let Some((title, action)) = arg.split_once('|') {
+                        let row = find(&window.clone().upcast(), &|w| {
+                            w.downcast_ref::<adw::PreferencesRow>()
+                                .is_some_and(|r| r.is_mapped() && r.title() == title)
+                        });
+                        if !row.is_some_and(|r| r.activate_action(action, None).is_ok()) {
+                            eprintln!("baleine: row action {arg} failed");
+                        }
+                    }
+                }
                 "tab" => {
                     if let Some(stack) = find_last(&window.clone().upcast(), &|w| {
                         w.downcast_ref::<adw::ViewStack>()

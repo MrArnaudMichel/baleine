@@ -655,6 +655,11 @@ impl Window {
         );
         self.set_footer("status-running", &title, &sub, false);
         *self.ctx.engine.borrow_mut() = Some(info);
+        if !was_connected {
+            glib::spawn_future_local(async {
+                let _ = crate::runtime::run(crate::api::remove_stale_helpers()).await;
+            });
+        }
         self.content_stack.set_visible_child_name("main");
         self.ctx.usage_label.set_visible(true);
         self.start_events();

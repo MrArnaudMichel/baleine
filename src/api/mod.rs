@@ -570,4 +570,76 @@ mod live {
                 .unwrap();
         });
     }
+
+    #[test]
+    #[ignore]
+    fn volume_backup_restore_and_clone() {
+        rt().block_on(async {
+            connect().await;
+            for v in ["baleine-vol-a", "baleine-vol-b", "baleine-vol-c"] {
+                let _ = remove_volume(v.into()).await;
+            }
+            create_volume("baleine-vol-a".into(), String::new(), Default::default())
+                .await
+                .unwrap();
+            // Write a file through a helper, as the browser does.
+            let helper = volume_helper("baleine-vol-a".into()).await.unwrap();
+            assert!(
+                !list_containers()
+                    .await
+                    .unwrap()
+                    .iter()
+                    .any(|c| c.id == helper),
+                "helpers are hidden"
+            );
+            let local = std::env::temp_dir().join("baleine-vol-it");
+            let _ = std::fs::remove_dir_all(&local);
+            std::fs::create_dir_all(local.join("data")).unwrap();
+            std::fs::write(local.join("data/hello.txt"), "volume data").unwrap();
+            upload_paths(
+                helper.clone(),
+                HELPER_MOUNT.into(),
+                vec![local.join("data")],
+            )
+            .await
+            .unwrap();
+            remove_helper(helper).await.unwrap();
+
+            let backup = local.join("a.tar");
+            let size = backup_volume("baleine-vol-a".into(), backup.clone())
+                .await
+                .unwrap();
+            assert!(size > 0);
+            let names: Vec<String> = tar::Archive::new(std::fs::File::open(&backup).unwrap())
+                .entries()
+                .unwrap()
+                .map(|e| e.unwrap().path().unwrap().display().to_string())
+                .collect();
+            assert!(
+                names.iter().any(|n| n.ends_with("data/hello.txt")),
+                "{names:?}"
+            );
+
+            create_volume("baleine-vol-b".into(), String::new(), Default::default())
+                .await
+                .unwrap();
+            restore_volume("baleine-vol-b".into(), backup)
+                .await
+                .unwrap();
+            clone_volume("baleine-vol-b".into(), "baleine-vol-c".into())
+                .await
+                .unwrap();
+            let helper = volume_helper("baleine-vol-c".into()).await.unwrap();
+            let (data, _) = read_file(helper.clone(), format!("{HELPER_MOUNT}/data/hello.txt"))
+                .await
+                .unwrap();
+            assert_eq!(data, b"volume data");
+            // A helper left behind is removed at the next connection.
+            remove_stale_helpers().await.unwrap();
+            assert!(inspect_container_json(helper).await.is_err());
+            for v in ["baleine-vol-a", "baleine-vol-b", "baleine-vol-c"] {
+                remove_volume(v.into()).await.unwrap();
+            }
+        });
+    }
 }

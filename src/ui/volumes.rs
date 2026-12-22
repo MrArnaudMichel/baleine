@@ -213,10 +213,28 @@ impl VolumesPage {
                 row.add_suffix(&c);
             }
             let menu = gio::Menu::new();
-            menu.append(Some(&gettext("Inspect")), Some("v.inspect"));
-            menu.append(Some(&gettext("Copy Name")), Some("v.copy"));
-            menu.append(Some(&gettext("Copy Mount Point")), Some("v.copy-path"));
+            let data = gio::Menu::new();
+            data.append(Some(&gettext("Browse Files")), Some("v.browse"));
+            data.append(Some(&gettext("Back Up…")), Some("v.backup"));
+            data.append(Some(&gettext("Restore From Backup…")), Some("v.restore"));
+            data.append(Some(&gettext("Clone…")), Some("v.clone"));
+            menu.append_section(None, &data);
+            let info = gio::Menu::new();
+            info.append(Some(&gettext("Inspect")), Some("v.inspect"));
+            info.append(Some(&gettext("Copy Name")), Some("v.copy"));
+            info.append(Some(&gettext("Copy Mount Point")), Some("v.copy-path"));
+            menu.append_section(None, &info);
             let group = gio::SimpleActionGroup::new();
+            for (action, f) in [
+                ("browse", browse as fn(&Rc<Ctx>, String)),
+                ("backup", backup),
+                ("restore", restore),
+                ("clone", clone),
+            ] {
+                let ctx = self.ctx.clone();
+                let n = v.name.clone();
+                widgets::add_action(&group, action, move || f(&ctx, n.clone()));
+            }
             {
                 let ctx = self.ctx.clone();
                 let n = v.name.clone();
@@ -319,4 +337,129 @@ impl VolumesPage {
             );
         });
     }
+}
+
+/// Browse the files of a volume through a helper container, removed when
+/// the dialog closes.
+fn browse(ctx: &Rc<Ctx>, volume: String) {
+    let c2 = ctx.clone();
+    let title = volume.clone();
+    ctx.spawn(
+        gettext("Cannot open the volume"),
+        api::volume_helper(volume),
+        move |id| {
+            let fb = super::files::FilesView::new(c2.clone(), &id);
+            fb.set_root(api::HELPER_MOUNT);
+            let header = adw::HeaderBar::new();
+            let toolbar = adw::ToolbarView::new();
+            toolbar.add_top_bar(&header);
+            toolbar.set_content(Some(&fb.widget));
+            let dialog = adw::Dialog::builder()
+                .title(&title)
+                .content_width(760)
+                .content_height(620)
+                .child(&toolbar)
+                .build();
+            dialog.connect_closed(move |_| {
+                let _ = &fb;
+                let id = id.clone();
+                glib::spawn_future_local(async move {
+                    let _ = crate::runtime::run(api::remove_helper(id)).await;
+                });
+            });
+            dialog.present(Some(&c2.window));
+        },
+    );
+}
+
+fn backup(ctx: &Rc<Ctx>, volume: String) {
+    let dialog = gtk::FileDialog::builder()
+        .title(gettext("Back Up Volume"))
+        .initial_name(format!(
+            "{volume}-{}.tar",
+            format::local_time(format::now(), "%Y%m%d")
+        ))
+        .build();
+    let ctx = ctx.clone();
+    glib::spawn_future_local(async move {
+        let Ok(file) = dialog.save_future(Some(&ctx.window)).await else {
+            return;
+        };
+        let Some(dest) = file.path() else { return };
+        let c2 = ctx.clone();
+        ctx.spawn_task(
+            gettext("Cannot back up the volume"),
+            &gettext("Backing up {}").replace("{}", &volume),
+            api::backup_volume(volume.clone(), dest),
+            move |size| {
+                c2.toast(&gettext("Backup saved ({})").replace("{}", &format::bytes(size as i64)))
+            },
+        );
+    });
+}
+
+fn restore(ctx: &Rc<Ctx>, volume: String) {
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some(&gettext("Tar archives")));
+    filter.add_pattern("*.tar");
+    let filters = gio::ListStore::new::<gtk::FileFilter>();
+    filters.append(&filter);
+    let dialog = gtk::FileDialog::builder()
+        .title(gettext("Restore Volume From Backup"))
+        .filters(&filters)
+        .build();
+    let ctx = ctx.clone();
+    glib::spawn_future_local(async move {
+        let Ok(file) = dialog.open_future(Some(&ctx.window)).await else {
+            return;
+        };
+        let Some(src) = file.path() else { return };
+        let body = gettext(
+            "The files of the archive will be written into “{}”, replacing those with the same name. Other files are kept.",
+        )
+        .replace("{}", &volume);
+        if !ctx
+            .confirm(
+                &gettext("Restore Backup?"),
+                &body,
+                &gettext("Restore"),
+                true,
+            )
+            .await
+        {
+            return;
+        }
+        let c2 = ctx.clone();
+        ctx.spawn_task(
+            gettext("Cannot restore the volume"),
+            &gettext("Restoring {}").replace("{}", &volume),
+            api::restore_volume(volume.clone(), src),
+            move |_| c2.toast(&gettext("Backup restored")),
+        );
+    });
+}
+
+fn clone(ctx: &Rc<Ctx>, volume: String) {
+    let ctx = ctx.clone();
+    glib::spawn_future_local(async move {
+        let Some(target) = dialogs::prompt(
+            &ctx,
+            &gettext("Clone Volume"),
+            &gettext("Name of the new volume, which gets a copy of the files of “{}”.")
+                .replace("{}", &volume),
+            &format!("{volume}-copy"),
+            &gettext("Clone"),
+        )
+        .await
+        else {
+            return;
+        };
+        let c2 = ctx.clone();
+        ctx.spawn_task(
+            gettext("Cannot clone the volume"),
+            &gettext("Cloning {}").replace("{}", &volume),
+            api::clone_volume(volume.clone(), target),
+            move |_| c2.toast(&gettext("Volume cloned")),
+        );
+    });
 }

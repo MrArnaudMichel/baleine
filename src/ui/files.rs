@@ -19,6 +19,8 @@ pub struct FilesView {
     stack: gtk::Stack,
     error: adw::StatusPage,
     loaded: std::cell::Cell<bool>,
+    /// Folder of the "home" button.
+    root: RefCell<String>,
 }
 
 fn join(dir: &str, name: &str) -> String {
@@ -50,7 +52,7 @@ impl FilesView {
 
         let bar = widgets::hbox(6);
         let up = widgets::icon_button("go-up-symbolic", &gettext("Parent folder"));
-        let home = widgets::icon_button("go-home-symbolic", &gettext("Root folder"));
+        let home = widgets::icon_button("go-home-symbolic", &gettext("Top folder"));
         let path_entry = gtk::Entry::builder().text("/").hexpand(true).build();
         path_entry.add_css_class("monospace");
         let refresh = widgets::icon_button("view-refresh-symbolic", &gettext("Reload"));
@@ -62,6 +64,7 @@ impl FilesView {
             .icon_name("document-send-symbolic")
             .menu_model(&upload_menu)
             .tooltip_text(gettext("Upload here (or drop files on the list)"))
+            .css_classes(["flat"])
             .build();
         bar.append(&up);
         bar.append(&home);
@@ -106,6 +109,7 @@ impl FilesView {
             stack,
             error,
             loaded: std::cell::Cell::new(false),
+            root: RefCell::new("/".into()),
         });
         let w = Rc::downgrade(&this);
         up.connect_clicked(move |_| {
@@ -117,7 +121,8 @@ impl FilesView {
         let w = Rc::downgrade(&this);
         home.connect_clicked(move |_| {
             if let Some(w) = w.upgrade() {
-                w.navigate("/".into());
+                let root = w.root.borrow().clone();
+                w.navigate(root);
             }
         });
         let w = Rc::downgrade(&this);
@@ -165,6 +170,12 @@ impl FilesView {
             true
         });
         this
+    }
+
+    /// Start in `root`, and go back to it with the "home" button.
+    pub fn set_root(self: &Rc<Self>, root: &str) {
+        *self.root.borrow_mut() = root.to_string();
+        self.navigate(root.to_string());
     }
 
     pub fn ensure(self: &Rc<Self>) {

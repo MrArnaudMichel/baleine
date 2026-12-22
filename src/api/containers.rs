@@ -133,7 +133,11 @@ pub async fn list_containers() -> Result<Vec<Container>> {
             ..Default::default()
         }))
         .await?;
-    let mut v: Vec<Container> = list.into_iter().map(to_container).collect();
+    let mut v: Vec<Container> = list
+        .into_iter()
+        .map(to_container)
+        .filter(|c| !c.labels.contains_key(super::volumes::HELPER_LABEL))
+        .collect();
     v.sort_by_key(|c| std::cmp::Reverse(c.created));
     Ok(v)
 }
