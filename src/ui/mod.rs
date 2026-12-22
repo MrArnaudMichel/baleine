@@ -16,6 +16,7 @@ pub mod networks;
 pub mod preferences;
 pub mod run_dialog;
 pub mod stats;
+pub mod tasks;
 pub mod terminal;
 pub mod volumes;
 pub mod widgets;
@@ -45,6 +46,8 @@ pub struct Ctx {
     pub usage_label: gtk::Label,
     /// Start (true) or stop (false) the engine through host commands.
     pub engine_control: RefCell<Option<Rc<dyn Fn(bool)>>>,
+    /// Long-running operations, shown in the sidebar header.
+    pub tasks: Rc<tasks::TaskList>,
     /// Detail pages pushed on the navigation stack, kept alive while present.
     alive: RefCell<Vec<(adw::NavigationPage, Rc<dyn std::any::Any>)>>,
 }
@@ -66,6 +69,7 @@ impl Ctx {
             reconnect: RefCell::new(None),
             usage_label: gtk::Label::new(None),
             engine_control: RefCell::new(None),
+            tasks: tasks::TaskList::new(),
             alive: RefCell::new(Vec::new()),
         });
         let weak = Rc::downgrade(&ctx);
@@ -174,6 +178,50 @@ impl Ctx {
         glib::spawn_future_local(async move {
             match crate::runtime::run(fut).await {
                 Ok(v) => on_ok(v),
+                Err(e) => ctx.error(&what, &e),
+            }
+        });
+    }
+
+    /// Like [`Ctx::spawn`] for a long operation: it is listed in the
+    /// operations popover under `title` and can be cancelled from there.
+    /// Nothing is shown when the user cancels it.
+    pub fn spawn_task<T, F>(
+        self: &Rc<Self>,
+        what: impl Into<String>,
+        title: &str,
+        fut: F,
+        on_ok: impl FnOnce(T) + 'static,
+    ) where
+        F: Future<Output = anyhow::Result<T>> + Send + 'static,
+        T: Send + 'static,
+    {
+        let what = what.into();
+        let (fut, abort) = crate::runtime::abortable(fut);
+        let task = self
+            .tasks
+            .start(title, Some(Box::new(move || abort.abort())));
+        task.set_status(&gettext("In progress…"));
+        // Stops by itself once the task is done.
+        {
+            let task = Rc::downgrade(&task);
+            glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+                match task.upgrade() {
+                    Some(t) if !t.is_done() => {
+                        t.set_fraction(None);
+                        glib::ControlFlow::Continue
+                    }
+                    _ => glib::ControlFlow::Break,
+                }
+            });
+        }
+        let ctx = self.clone();
+        glib::spawn_future_local(async move {
+            let result = fut.await;
+            task.finish();
+            match result {
+                Ok(v) => on_ok(v),
+                Err(e) if e.is::<crate::runtime::Cancelled>() => {}
                 Err(e) => ctx.error(&what, &e),
             }
         });

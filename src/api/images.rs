@@ -327,17 +327,8 @@ pub async fn search_images(term: String) -> Result<Vec<SearchResult>> {
 
 /// Write an image (with its layers) to a tar archive, like `docker save`.
 pub async fn save_image(reference: String, dest: std::path::PathBuf) -> Result<u64> {
-    use tokio::io::AsyncWriteExt;
-    let mut s = docker()?.export_image(&reference, None::<qp::ExportImageOptions>);
-    let mut f = tokio::fs::File::create(&dest).await?;
-    let mut total = 0u64;
-    while let Some(chunk) = s.next().await {
-        let chunk = chunk?;
-        total += chunk.len() as u64;
-        f.write_all(&chunk).await?;
-    }
-    f.flush().await?;
-    Ok(total)
+    let s = docker()?.export_image(&reference, None::<qp::ExportImageOptions>);
+    write_stream(s, &dest).await
 }
 
 pub async fn load_image(src: std::path::PathBuf) -> Result<String> {
@@ -361,4 +352,62 @@ pub async fn load_image(src: std::path::PathBuf) -> Result<String> {
         }
     }
     Ok(log.trim().to_string())
+}
+
+/// Deletes a partly written file unless [`PartialFile::keep`] was called,
+/// so a failed or cancelled download leaves nothing behind.
+pub(crate) struct PartialFile {
+    path: std::path::PathBuf,
+    keep: bool,
+}
+
+impl PartialFile {
+    pub(crate) fn new(dest: &std::path::Path) -> Self {
+        let mut name = dest.file_name().unwrap_or_default().to_os_string();
+        name.push(".part");
+        Self {
+            path: dest.with_file_name(name),
+            keep: false,
+        }
+    }
+
+    pub(crate) fn path(&self) -> &std::path::Path {
+        &self.path
+    }
+
+    /// Move the finished file to `dest`.
+    pub(crate) fn keep(mut self, dest: &std::path::Path) -> Result<()> {
+        std::fs::rename(&self.path, dest)?;
+        self.keep = true;
+        Ok(())
+    }
+}
+
+impl Drop for PartialFile {
+    fn drop(&mut self) {
+        if !self.keep {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// Write a byte stream from the engine to `dest`, atomically.
+pub(crate) async fn write_stream<S, E>(mut s: S, dest: &std::path::Path) -> Result<u64>
+where
+    S: futures_util::Stream<Item = std::result::Result<bytes::Bytes, E>> + Unpin,
+    E: std::error::Error + Send + Sync + 'static,
+{
+    use tokio::io::AsyncWriteExt;
+    let part = PartialFile::new(dest);
+    let mut f = tokio::fs::File::create(part.path()).await?;
+    let mut total = 0u64;
+    while let Some(chunk) = s.next().await {
+        let chunk = chunk?;
+        total += chunk.len() as u64;
+        f.write_all(&chunk).await?;
+    }
+    f.flush().await?;
+    drop(f);
+    part.keep(dest)?;
+    Ok(total)
 }

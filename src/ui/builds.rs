@@ -360,6 +360,27 @@ impl BuildsPage {
             no_cache,
             pull,
         );
+        let cancelled = Rc::new(std::cell::Cell::new(false));
+        let task = {
+            let rx = rx.clone();
+            let cancelled = cancelled.clone();
+            self.ctx.tasks.start(
+                &gettext("Building {}").replace("{}", &tag),
+                Some(Box::new(move || {
+                    // Closing the stream closes the request: the engine stops the build.
+                    cancelled.set(true);
+                    rx.close();
+                })),
+            )
+        };
+        let stop = widgets::labeled_button("process-stop-symbolic", &gettext("Cancel"));
+        header.pack_start(&stop);
+        let t = Rc::downgrade(&task);
+        stop.connect_clicked(move |_| {
+            if let Some(t) = t.upgrade() {
+                t.cancel();
+            }
+        });
         let ctx = self.ctx.clone();
         let w = Rc::downgrade(self);
         glib::spawn_future_local(async move {
@@ -369,6 +390,14 @@ impl BuildsPage {
                 match ev {
                     BuildEvent::Line(l) => {
                         let clean = format::ansi::strip(&l);
+                        if let Some(step) = clean.lines().rev().find(|l| {
+                            l.trim_start().starts_with("STEP")
+                                || l.trim_start().starts_with("Step")
+                                || l.trim_start().starts_with('#')
+                        }) {
+                            task.set_status(step.trim());
+                        }
+                        task.set_fraction(None);
                         log.push_str(&clean);
                         widgets::append_text(&tv, &clean);
                     }
@@ -394,6 +423,14 @@ impl BuildsPage {
                         break;
                     }
                 }
+            }
+            task.finish();
+            stop.set_visible(false);
+            if cancelled.get() {
+                let msg = format!("\n{}\n", gettext("Build cancelled"));
+                log.push_str(&msg);
+                widgets::append_text(&tv, &msg);
+                wt.set_title(&gettext("Build Cancelled"));
             }
             spinner.set_visible(false);
             let duration = started.elapsed().as_secs();

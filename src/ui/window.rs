@@ -210,6 +210,7 @@ impl Window {
             .tooltip_text(gettext("Main Menu"))
             .build();
         sidebar_header.pack_end(&menu_button);
+        sidebar_header.pack_end(&ctx.tasks.button);
 
         let sidebar_toolbar = adw::ToolbarView::new();
         sidebar_toolbar.add_top_bar(&sidebar_header);

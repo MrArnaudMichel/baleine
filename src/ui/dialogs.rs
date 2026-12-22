@@ -84,6 +84,7 @@ pub struct ProgressDialog {
     details: gtk::TextView,
     layers: std::cell::RefCell<BTreeMap<String, (i64, i64, String)>>,
     close: gtk::Button,
+    header: adw::HeaderBar,
 }
 
 impl ProgressDialog {
@@ -130,6 +131,7 @@ impl ProgressDialog {
             details,
             layers: Default::default(),
             close,
+            header,
         })
     }
 
@@ -200,6 +202,64 @@ impl ProgressDialog {
     }
 }
 
+/// Follow a pull or push: progress dialog (which can be hidden, the operation
+/// goes on in the operations popover) and a task that can be cancelled.
+/// Resolves to true on success.
+async fn follow(
+    ctx: &Rc<Ctx>,
+    title: &str,
+    reference: &str,
+    rx: async_channel::Receiver<Progress>,
+) -> bool {
+    let pd = ProgressDialog::new(title, reference);
+    let cancel = gtk::Button::with_label(&gettext("Cancel"));
+    pd.header.pack_start(&cancel);
+    pd.dialog.present(Some(&ctx.window));
+    let task = {
+        let rx = rx.clone();
+        let d = pd.dialog.clone();
+        ctx.tasks.start(
+            &format!("{title}: {reference}"),
+            Some(Box::new(move || {
+                // Ends recv() below and makes the producer's next send fail,
+                // which closes the engine request.
+                rx.close();
+                d.close();
+            })),
+        )
+    };
+    let t = Rc::downgrade(&task);
+    cancel.connect_clicked(move |_| {
+        if let Some(t) = t.upgrade() {
+            t.cancel();
+        }
+    });
+    let mut ok = false;
+    while let Ok(p) = rx.recv().await {
+        pd.update(&p);
+        task.set_status(&pd.status.text());
+        task.set_fraction(Some(pd.bar.fraction()));
+        match p {
+            Progress::Done => {
+                ok = true;
+                break;
+            }
+            Progress::Error(_) => break,
+            _ => {}
+        }
+    }
+    task.finish();
+    cancel.set_visible(false);
+    if ok {
+        // Close automatically after a success.
+        let d = pd.dialog.clone();
+        glib::timeout_add_local_once(std::time::Duration::from_millis(900), move || {
+            d.close();
+        });
+    }
+    ok
+}
+
 /// Pull an image with a progress dialog. `on_done` runs on success.
 pub fn pull(ctx: &Rc<Ctx>, reference: String, on_done: Option<Box<dyn Fn()>>) {
     let reference = if reference.contains(':') || reference.contains('@') {
@@ -207,54 +267,25 @@ pub fn pull(ctx: &Rc<Ctx>, reference: String, on_done: Option<Box<dyn Fn()>>) {
     } else {
         format!("{reference}:latest")
     };
-    let pd = ProgressDialog::new(&gettext("Pulling Image"), &reference);
-    pd.dialog.present(Some(&ctx.window));
     let rx = api::pull_image(reference.clone());
     let ctx = ctx.clone();
     glib::spawn_future_local(async move {
-        let mut ok = false;
-        while let Ok(p) = rx.recv().await {
-            pd.update(&p);
-            match p {
-                Progress::Done => {
-                    ok = true;
-                    break;
-                }
-                Progress::Error(_) => break,
-                _ => {}
-            }
-        }
-        if ok {
+        if follow(&ctx, &gettext("Pulling Image"), &reference, rx).await {
             ctx.toast(&gettext("Pulled {}").replace("{}", &reference));
             ctx.schedule_refresh();
             if let Some(f) = on_done {
                 f();
             }
-            // Close automatically after a successful pull.
-            let d = pd.dialog.clone();
-            glib::timeout_add_local_once(std::time::Duration::from_millis(900), move || {
-                d.close();
-            });
         }
     });
 }
 
 pub fn push(ctx: &Rc<Ctx>, reference: String) {
-    let pd = ProgressDialog::new(&gettext("Pushing Image"), &reference);
-    pd.dialog.present(Some(&ctx.window));
     let rx = api::push_image(reference.clone());
     let ctx = ctx.clone();
     glib::spawn_future_local(async move {
-        while let Ok(p) = rx.recv().await {
-            pd.update(&p);
-            match p {
-                Progress::Done => {
-                    ctx.toast(&gettext("Pushed {}").replace("{}", &reference));
-                    break;
-                }
-                Progress::Error(_) => break,
-                _ => {}
-            }
+        if follow(&ctx, &gettext("Pushing Image"), &reference, rx).await {
+            ctx.toast(&gettext("Pushed {}").replace("{}", &reference));
         }
     });
 }

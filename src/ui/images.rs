@@ -334,10 +334,14 @@ impl ImagesPage {
                 return;
             };
             let Some(path) = file.path() else { return };
-            ctx.toast(&gettext("Loading image…"));
             let c2 = ctx.clone();
-            ctx.spawn(
+            let title = gettext("Loading {}").replace(
+                "{}",
+                &path.file_name().unwrap_or_default().to_string_lossy(),
+            );
+            ctx.spawn_task(
                 gettext("Cannot load image"),
+                &title,
                 api::load_image(path),
                 move |msg| {
                     c2.toast(
@@ -434,10 +438,11 @@ pub fn image_menu(ctx: &Rc<Ctx>, img: &Image) -> (gio::Menu, gio::SimpleActionGr
                     return;
                 };
                 let Some(path) = file.path() else { return };
-                ctx.toast(&gettext("Saving image…"));
                 let c2 = ctx.clone();
-                ctx.spawn(
+                let title = gettext("Saving {}").replace("{}", &r);
+                ctx.spawn_task(
                     gettext("Cannot save image"),
+                    &title,
                     api::save_image(r, path),
                     move |n| {
                         c2.toast(

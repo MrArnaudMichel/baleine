@@ -37,6 +37,42 @@ where
     }
 }
 
+/// Like [`run`], but the task can be stopped with the returned handle; it
+/// then resolves to a "cancelled" error.
+pub fn abortable<F, T>(
+    fut: F,
+) -> (
+    impl Future<Output = anyhow::Result<T>>,
+    tokio::task::AbortHandle,
+)
+where
+    F: Future<Output = anyhow::Result<T>> + Send + 'static,
+    T: Send + 'static,
+{
+    let handle = RUNTIME.spawn(fut);
+    let abort = handle.abort_handle();
+    let fut = async move {
+        match handle.await {
+            Ok(result) => result,
+            Err(e) if e.is_cancelled() => Err(anyhow::Error::new(Cancelled)),
+            Err(_) => Err(anyhow::anyhow!("internal error in a background task")),
+        }
+    };
+    (fut, abort)
+}
+
+/// The error of a task stopped by the user.
+#[derive(Debug)]
+pub struct Cancelled;
+
+impl std::fmt::Display for Cancelled {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("cancelled")
+    }
+}
+
+impl std::error::Error for Cancelled {}
+
 /// Start a long-running producer on Tokio. It receives a sender and should stop
 /// as soon as `send` fails, which happens when the GTK side drops the receiver.
 pub fn channel<T, F, Fut>(capacity: usize, producer: F) -> async_channel::Receiver<T>
