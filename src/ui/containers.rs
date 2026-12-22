@@ -515,6 +515,15 @@ impl ContainersPage {
             });
         });
         // ExpanderRow packs suffixes from the end: add them in reverse.
+        if let Some(project) = members
+            .iter()
+            .find_map(|c| api::compose::ComposeProject::from_labels(&c.labels))
+        {
+            let open = widgets::icon_button("go-next-symbolic", &gettext("Open Compose Project"));
+            let ctx = self.ctx.clone();
+            open.connect_clicked(move |_| super::compose::open(&ctx, project.clone()));
+            row.add_suffix(&open);
+        }
         row.add_suffix(&delete);
         row.add_suffix(&restart);
         row.add_suffix(&toggle);

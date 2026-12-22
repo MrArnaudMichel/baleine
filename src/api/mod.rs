@@ -9,6 +9,7 @@ use futures_util::StreamExt;
 use std::collections::HashMap;
 
 mod build;
+pub mod compose;
 mod containers;
 mod exec;
 mod files;
@@ -349,6 +350,44 @@ mod live {
             .await;
             let e = r.expect_err("wrong credentials must fail");
             assert!(format!("{e:#}").contains("login failed"), "{e:#}");
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn compose_up_and_down() {
+        rt().block_on(async {
+            connect().await;
+            let dir = std::env::temp_dir().join("baleine-compose-it");
+            std::fs::create_dir_all(&dir).unwrap();
+            let file = dir.join("compose.yaml");
+            std::fs::write(
+                &file,
+                "services:\n  sleeper:\n    image: docker.io/library/alpine:latest\n    command: sleep 600\n",
+            )
+            .unwrap();
+            let project = compose::ComposeProject::from_file(&file);
+            let podman = std::env::var("DOCKER_HOST").unwrap_or_default().contains("podman");
+            for args in [&["up", "-d"][..], &["down"][..]] {
+                let rx = compose::run(&project, args, podman);
+                let mut log = String::new();
+                let mut result = None;
+                while let Ok(o) = rx.recv().await {
+                    match o {
+                        crate::engine::HostOutput::Line(l) => log.push_str(&format!("{l}\n")),
+                        crate::engine::HostOutput::Exit(r) => result = Some(r),
+                    }
+                }
+                assert_eq!(result, Some(Ok(())), "compose {args:?}:\n{log}");
+                if args[0] == "up" {
+                    let running = list_containers().await.unwrap();
+                    assert!(
+                        running.iter().any(|c| c.project.as_deref() == Some("baleine-compose-it")
+                            && c.is_running()),
+                        "{log}"
+                    );
+                }
+            }
         });
     }
 }

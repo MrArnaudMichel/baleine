@@ -43,7 +43,6 @@ pub struct Container {
     pub status: String,
     pub health: Option<String>,
     pub ports: Vec<Port>,
-    #[allow(dead_code)]
     pub labels: HashMap<String, String>,
     pub project: Option<String>,
     pub service: Option<String>,

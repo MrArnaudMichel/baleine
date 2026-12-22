@@ -197,6 +197,7 @@ impl Window {
         let section1 = gio::Menu::new();
         section1.append(Some(&gettext("Pull Image…")), Some("win.pull"));
         section1.append(Some(&gettext("Run Container…")), Some("win.run"));
+        section1.append(Some(&gettext("Open Compose File…")), Some("win.compose"));
         section1.append(Some(&gettext("Refresh")), Some("win.refresh"));
         menu.append_section(None, &section1);
         let section2 = gio::Menu::new();
@@ -471,6 +472,20 @@ impl Window {
         widgets::add_action(&group, "pull", move || super::dialogs::pull_prompt(&ctx));
         let ctx = self.ctx.clone();
         widgets::add_action(&group, "run", move || super::run_dialog::open(&ctx, None));
+        let ctx = self.ctx.clone();
+        widgets::add_action(&group, "compose", move || super::compose::open_file(&ctx));
+        // Open the compose project of a file given as parameter.
+        let ctx = self.ctx.clone();
+        let open_path = gio::SimpleAction::new("compose-path", Some(glib::VariantTy::STRING));
+        open_path.connect_activate(move |_, v| {
+            if let Some(path) = v.and_then(|v| v.get::<String>()) {
+                super::compose::open(
+                    &ctx,
+                    crate::api::compose::ComposeProject::from_file(std::path::Path::new(&path)),
+                );
+            }
+        });
+        group.add_action(&open_path);
         let w = Rc::downgrade(self);
         widgets::add_action(&group, "search", move || {
             if let Some(w) = w.upgrade()
@@ -528,6 +543,7 @@ impl Window {
             app.set_accels_for_action("win.refresh", &["F5", "<Control>r"]);
             app.set_accels_for_action("win.pull", &["<Control>p"]);
             app.set_accels_for_action("win.run", &["<Control>n"]);
+            app.set_accels_for_action("win.compose", &["<Control>o"]);
             app.set_accels_for_action("win.search", &["<Control>f"]);
             for i in 0..Section::ALL.len() {
                 let target = (i as i32).to_variant();

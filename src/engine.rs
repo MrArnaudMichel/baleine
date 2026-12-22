@@ -485,6 +485,83 @@ pub async fn host_command(cmd: String) -> Result<String> {
     }
 }
 
+/// Output of a streamed host command.
+#[derive(Debug, Clone)]
+pub enum HostOutput {
+    Line(String),
+    /// The command ended: Ok on exit status 0, otherwise the error.
+    Exit(std::result::Result<(), String>),
+}
+
+/// Run a shell command on the host and stream its output, stdout and stderr
+/// merged, line by line. `env` is passed to the command. Dropping the receiver
+/// stops the command with SIGTERM (forwarded to the host by flatpak-spawn).
+pub fn host_stream(cmd: String, env: Vec<(String, String)>) -> async_channel::Receiver<HostOutput> {
+    crate::runtime::channel(512, move |tx| async move {
+        use tokio::io::AsyncBufReadExt;
+        // 2>&1 inside the shell keeps the order of both streams.
+        let script = format!("exec 2>&1; {cmd}");
+        let mut command = if in_flatpak() {
+            let mut c = tokio::process::Command::new("flatpak-spawn");
+            c.arg("--host");
+            for (k, v) in &env {
+                c.arg(format!("--env={k}={v}"));
+            }
+            c.args(["sh", "-c", &script]);
+            c
+        } else {
+            let mut c = tokio::process::Command::new("sh");
+            c.args(["-c", &script]);
+            c.envs(env.iter().map(|(k, v)| (k, v)));
+            c
+        };
+        command
+            .stdout(std::process::Stdio::piped())
+            .stdin(std::process::Stdio::null());
+        let mut child = match command.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                let _ = tx
+                    .send(HostOutput::Exit(Err(format!("cannot run “{cmd}”: {e}"))))
+                    .await;
+                return;
+            }
+        };
+        let stdout = child.stdout.take();
+        let mut lines = stdout.map(|o| tokio::io::BufReader::new(o).lines());
+        let mut stopped = false;
+        if let Some(lines) = lines.as_mut() {
+            while let Ok(Some(line)) = lines.next_line().await {
+                if tx.send(HostOutput::Line(line)).await.is_err() {
+                    stopped = true;
+                    break;
+                }
+            }
+        }
+        if stopped {
+            if let Some(pid) = child.id() {
+                let _ = tokio::process::Command::new("kill")
+                    .args(["-TERM", &pid.to_string()])
+                    .status()
+                    .await;
+            }
+            let _ = child.wait().await;
+            return;
+        }
+        let result = match child.wait().await {
+            Ok(s) if s.success() => Ok(()),
+            Ok(s) => Err(format!("exit status {}", s.code().unwrap_or(-1))),
+            Err(e) => Err(e.to_string()),
+        };
+        let _ = tx.send(HostOutput::Exit(result)).await;
+    })
+}
+
+/// The address of the connected engine, for command-line tools run on the host.
+pub fn current_host() -> Option<String> {
+    HOST.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Default command to start the engine, guessed from what is installed.
 pub fn default_start_command() -> String {
     "if systemctl --user cat docker.service >/dev/null 2>&1; then systemctl --user start docker; \

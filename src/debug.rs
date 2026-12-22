@@ -50,9 +50,26 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         Some(&arg.parse::<i32>().unwrap_or(0).to_variant()),
                     );
                 }
+                // actionv:<action>=<string parameter>
+                "actionv" => {
+                    if let Some((name, value)) = arg.split_once('=')
+                        && let Err(e) =
+                            WidgetExt::activate_action(&window, name, Some(&value.to_variant()))
+                    {
+                        eprintln!("baleine: action {name} failed: {e}");
+                    }
+                }
                 "action" => {
-                    if let Err(e) = WidgetExt::activate_action(&window, arg, None) {
-                        eprintln!("baleine: action {arg} failed: {e}");
+                    // Window and application actions, then those of the
+                    // visible page (its widgets see the page's action groups).
+                    let page = find_last(&window.clone().upcast(), &|w| {
+                        w.is::<adw::NavigationPage>() && w.is_mapped()
+                    })
+                    .and_then(|p| p.first_child());
+                    let done = WidgetExt::activate_action(&window, arg, None).is_ok()
+                        || page.is_some_and(|p| p.activate_action(arg, None).is_ok());
+                    if !done {
+                        eprintln!("baleine: action {arg} failed");
                     }
                 }
                 "row" => {

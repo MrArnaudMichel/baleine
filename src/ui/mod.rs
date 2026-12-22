@@ -3,6 +3,7 @@
 //! content navigation stack.
 
 pub mod builds;
+pub mod compose;
 pub mod container_details;
 pub mod containers;
 pub mod dialogs;
