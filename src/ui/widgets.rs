@@ -302,3 +302,16 @@ pub fn sort_button(choices: &[(String, &str)], action: &str) -> gtk::MenuButton 
         .tooltip_text(gettextrs::gettext("Sort"))
         .build()
 }
+
+/// Add a keyboard shortcut (`accel` as in "<Control>k") to `controller`.
+pub fn shortcut(controller: &gtk::ShortcutController, accel: &str, f: impl Fn() + 'static) {
+    let Some(trigger) = gtk::ShortcutTrigger::parse_string(accel) else {
+        eprintln!("baleine: bad accelerator {accel}");
+        return;
+    };
+    let action = gtk::CallbackAction::new(move |_, _| {
+        f();
+        gtk::glib::Propagation::Stop
+    });
+    controller.add_shortcut(gtk::Shortcut::new(Some(trigger), Some(action)));
+}

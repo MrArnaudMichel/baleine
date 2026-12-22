@@ -214,6 +214,7 @@ impl Window {
         let section2 = gio::Menu::new();
         section2.append(Some(&gettext("_Preferences")), Some("app.preferences"));
         section2.append(Some(&gettext("_Keyboard Shortcuts")), Some("app.shortcuts"));
+        section2.append(Some(&gettext("_Help")), Some("app.help"));
         section2.append(Some(&gettext("_About Baleine")), Some("app.about"));
         menu.append_section(None, &section2);
         let menu_button = gtk::MenuButton::builder()

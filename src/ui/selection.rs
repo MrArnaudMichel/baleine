@@ -36,6 +36,26 @@ impl Selection {
         bar.pack_end(&delete);
         bar.pack_end(&all);
         toolbar.add_bottom_bar(&bar);
+        // While selecting: Ctrl+A, Escape and Ctrl+Delete.
+        let keys = gtk::ShortcutController::new();
+        keys.set_scope(gtk::ShortcutScope::Local);
+        let (a, t) = (all.clone(), toggle.clone());
+        super::widgets::shortcut(&keys, "<Control>a", move || {
+            if t.is_active() {
+                a.emit_clicked();
+            } else {
+                t.set_active(true);
+            }
+        });
+        let t = toggle.clone();
+        super::widgets::shortcut(&keys, "Escape", move || t.set_active(false));
+        let (d, t) = (delete.clone(), toggle.clone());
+        super::widgets::shortcut(&keys, "<Control>Delete", move || {
+            if t.is_active() && d.is_sensitive() {
+                d.emit_clicked();
+            }
+        });
+        toolbar.add_controller(keys);
         let this = Rc::new(Self {
             toggle,
             bar,

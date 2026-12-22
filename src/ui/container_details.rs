@@ -149,6 +149,35 @@ impl ContainerDetails {
         );
         toolbar.set_content(Some(&stack));
 
+        // Shortcuts of this page: tabs and actions.
+        let keys = gtk::ShortcutController::new();
+        keys.set_scope(gtk::ShortcutScope::Global);
+        for (i, tab) in ["logs", "inspect", "exec", "files", "stats"]
+            .iter()
+            .enumerate()
+        {
+            let (stack, page) = (stack.clone(), page.clone());
+            widgets::shortcut(&keys, &format!("<Control>{}", i + 1), move || {
+                if page.is_mapped() {
+                    stack.set_visible_child_name(tab);
+                }
+            });
+        }
+        for (accel, button) in [
+            ("<Control><Shift>s", toggle.clone().upcast::<gtk::Button>()),
+            ("<Control><Shift>p", pause.clone()),
+            ("<Control><Shift>r", restart.clone()),
+            ("<Control>Delete", delete.clone()),
+        ] {
+            let page = page.clone();
+            widgets::shortcut(&keys, accel, move || {
+                if page.is_mapped() && button.is_sensitive() && button.is_visible() {
+                    button.emit_clicked();
+                }
+            });
+        }
+        page.add_controller(keys);
+
         // Narrow windows: move the switcher to the bottom.
         let bottom = adw::ViewSwitcherBar::builder().stack(&stack).build();
         toolbar.add_bottom_bar(&bottom);
