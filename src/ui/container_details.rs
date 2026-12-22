@@ -112,7 +112,7 @@ impl ContainerDetails {
         let _ = title;
 
         let logs = LogsView::new(ctx.clone(), &c.id, &c.name);
-        let stats = StatsView::new(&c.id);
+        let stats = StatsView::new(&ctx, &c.id);
         let terminal = TerminalView::new(ctx.clone(), &c.id);
         let files = FilesView::new(ctx.clone(), &c.id);
         let overview = adw::PreferencesPage::new();

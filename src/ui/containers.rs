@@ -1129,6 +1129,7 @@ impl ContainersPage {
         let engine = self.ctx.engine.borrow().clone();
         let Some(engine) = engine else { return };
         if ids.is_empty() {
+            self.ctx.history.record(&HashMap::new(), &HashMap::new());
             self.stats.borrow_mut().clear();
             self.show_usage(&engine, 0.0, 0);
             return;
@@ -1147,6 +1148,13 @@ impl ContainersPage {
                         l.set_text(&format::percent(s.cpu_percent));
                     }
                 }
+                let names: HashMap<String, String> = w
+                    .items
+                    .borrow()
+                    .iter()
+                    .map(|c| (c.id.clone(), c.name.clone()))
+                    .collect();
+                w.ctx.history.record(&map, &names);
                 *w.stats.borrow_mut() = map;
                 w.show_usage(&engine, cpu, mem);
             }

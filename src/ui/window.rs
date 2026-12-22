@@ -189,7 +189,17 @@ impl Window {
         ctx.usage_label.add_css_class("caption");
         ctx.usage_label.add_css_class("stat-mini");
         ctx.usage_label.set_visible(false);
-        footer.append(&ctx.usage_label);
+        let usage_button = gtk::Button::builder()
+            .child(&ctx.usage_label)
+            .action_name("win.usage")
+            .tooltip_text(gettext("Resource Usage"))
+            .css_classes(["flat", "usage-button"])
+            .build();
+        ctx.usage_label
+            .bind_property("visible", &usage_button, "visible")
+            .sync_create()
+            .build();
+        footer.append(&usage_button);
 
         let sidebar_header = adw::HeaderBar::new();
         sidebar_header.set_title_widget(Some(&adw::WindowTitle::new("Baleine", "")));
@@ -198,6 +208,7 @@ impl Window {
         section1.append(Some(&gettext("Pull Image…")), Some("win.pull"));
         section1.append(Some(&gettext("Run Container…")), Some("win.run"));
         section1.append(Some(&gettext("Open Compose File…")), Some("win.compose"));
+        section1.append(Some(&gettext("Resource Usage")), Some("win.usage"));
         section1.append(Some(&gettext("Refresh")), Some("win.refresh"));
         menu.append_section(None, &section1);
         let section2 = gio::Menu::new();
@@ -474,6 +485,12 @@ impl Window {
         widgets::add_action(&group, "run", move || super::run_dialog::open(&ctx, None));
         let ctx = self.ctx.clone();
         widgets::add_action(&group, "compose", move || super::compose::open_file(&ctx));
+        let ctx = self.ctx.clone();
+        widgets::add_action(&group, "usage", move || {
+            if ctx.engine.borrow().is_some() {
+                super::stats::open_overview(&ctx);
+            }
+        });
         // Open the compose project of a file given as parameter.
         let ctx = self.ctx.clone();
         let open_path = gio::SimpleAction::new("compose-path", Some(glib::VariantTy::STRING));
@@ -544,6 +561,7 @@ impl Window {
             app.set_accels_for_action("win.pull", &["<Control>p"]);
             app.set_accels_for_action("win.run", &["<Control>n"]);
             app.set_accels_for_action("win.compose", &["<Control>o"]);
+            app.set_accels_for_action("win.usage", &["<Control><Shift>u"]);
             app.set_accels_for_action("win.search", &["<Control>f"]);
             for i in 0..Section::ALL.len() {
                 let target = (i as i32).to_variant();

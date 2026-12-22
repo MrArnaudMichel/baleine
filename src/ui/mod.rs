@@ -9,6 +9,7 @@ pub mod containers;
 pub mod dialogs;
 pub mod engine_page;
 pub mod files;
+pub mod history;
 pub mod hub;
 pub mod image_details;
 pub mod images;
@@ -50,6 +51,8 @@ pub struct Ctx {
     pub engine_control: RefCell<Option<Rc<dyn Fn(bool)>>>,
     /// Long-running operations, shown in the sidebar header.
     pub tasks: Rc<tasks::TaskList>,
+    /// Resource usage of the containers over the last hour.
+    pub history: Rc<history::UsageHistory>,
     /// Detail pages pushed on the navigation stack, kept alive while present.
     alive: RefCell<Vec<(adw::NavigationPage, Rc<dyn std::any::Any>)>>,
 }
@@ -72,6 +75,7 @@ impl Ctx {
             usage_label: gtk::Label::new(None),
             engine_control: RefCell::new(None),
             tasks: tasks::TaskList::new(),
+            history: Default::default(),
             alive: RefCell::new(Vec::new()),
         });
         let weak = Rc::downgrade(&ctx);

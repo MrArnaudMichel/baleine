@@ -63,3 +63,10 @@
 
 .chart { min-height: 150px; }
 .numeric { font-feature-settings: "tnum"; }
+
+/* Resource summary in the sidebar footer, opens the usage overview */
+.usage-button {
+  padding: 2px 6px;
+  margin: 0 -6px;
+  min-height: 0;
+}
