@@ -74,6 +74,17 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         eprintln!("baleine: action {arg} failed");
                     }
                 }
+                // expand:<title>: open an expander row.
+                "expand" => {
+                    if let Some(r) = find(&window.clone().upcast(), &|w| {
+                        w.downcast_ref::<adw::ExpanderRow>()
+                            .map(|r| r.is_mapped() && r.title() == arg)
+                            .unwrap_or(false)
+                    }) && let Ok(r) = r.downcast::<adw::ExpanderRow>()
+                    {
+                        r.set_expanded(true);
+                    }
+                }
                 "row" => {
                     if let Some(row) = find(&window.clone().upcast(), &|w| {
                         w.downcast_ref::<adw::ActionRow>()

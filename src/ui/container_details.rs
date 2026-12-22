@@ -661,13 +661,18 @@ impl ContainerDetails {
                     if k.ends_with("/tcp") {
                         let url = format!("http://localhost:{hp}");
                         let open = widgets::icon_button(
-                            "web-browser-symbolic",
+                            "adw-external-link-symbolic",
                             &gettext("Open in Browser"),
                         );
                         let ctx = self.ctx.clone();
                         open.connect_clicked(move |_| ctx.open_uri(&url));
                         row.add_suffix(&open);
                     }
+                    row.add_suffix(&widgets::copy_button(
+                        &self.ctx,
+                        &format!("localhost:{hp}"),
+                        &gettext("Copy Address"),
+                    ));
                     g.add(&row);
                 }
             }
@@ -723,6 +728,13 @@ impl ContainerDetails {
                     .subtitle_selectable(true)
                     .build();
                 row.add_prefix(&gtk::Image::from_icon_name("network-symbolic"));
+                if !ip.is_empty() {
+                    row.add_suffix(&widgets::copy_button(
+                        &self.ctx,
+                        &ip,
+                        &gettext("Copy IP Address"),
+                    ));
+                }
                 g.add(&row);
             }
             self.add_group(&g);

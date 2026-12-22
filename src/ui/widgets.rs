@@ -2,6 +2,7 @@
 
 use adw::prelude::*;
 use gettextrs::gettext;
+use std::rc::Rc;
 use gtk::gio;
 
 pub fn icon_button(icon: &str, tooltip: &str) -> gtk::Button {
@@ -252,6 +253,15 @@ pub fn placeholder_row(text: &str) -> gtk::ListBoxRow {
         .activatable(false)
         .selectable(false)
         .build()
+}
+
+/// A flat "Copy" button for the suffix of a row.
+pub fn copy_button(ctx: &Rc<super::Ctx>, value: &str, tooltip: &str) -> gtk::Button {
+    let b = icon_button("edit-copy-symbolic", tooltip);
+    let ctx = ctx.clone();
+    let v = value.to_string();
+    b.connect_clicked(move |_| ctx.copy(&v));
+    b
 }
 
 /// A list row saying that the filters hide everything, with a button that

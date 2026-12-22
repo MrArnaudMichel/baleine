@@ -61,9 +61,24 @@ pub fn open(ctx: &Rc<Ctx>, reference: String) {
                     row.add_css_class("property");
                     row.set_subtitle_selectable(true);
                     general.add(&row);
+                    row
                 };
                 let id = inspect.id.clone().unwrap_or_default();
-                add(&gettext("ID"), &id);
+                add(&gettext("ID"), &id)
+                    .add_suffix(&widgets::copy_button(&ctx, &id, &gettext("Copy ID")));
+                if let Some(digest) = inspect
+                    .repo_digests
+                    .as_ref()
+                    .and_then(|d| d.first())
+                    .and_then(|d| d.split_once('@'))
+                    .map(|(_, d)| d.to_string())
+                {
+                    add(&gettext("Digest"), &digest).add_suffix(&widgets::copy_button(
+                        &ctx,
+                        &digest,
+                        &gettext("Copy Digest"),
+                    ));
+                }
                 add(
                     &gettext("Tags"),
                     &inspect.repo_tags.clone().unwrap_or_default().join(", "),
