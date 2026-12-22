@@ -35,6 +35,10 @@
   background-color: alpha(var(--success-color, @success_color), 0.15);
   color: var(--success-color, @success_color);
 }
+.chip-error {
+  background-color: alpha(var(--error-color, @error_color), 0.18);
+  color: var(--error-color, @error_color);
+}
 .chip-warning {
   background-color: alpha(var(--warning-color, @warning_color), 0.18);
   color: var(--warning-color, @warning_color);

@@ -499,6 +499,25 @@ pub fn image_menu(ctx: &Rc<Ctx>, img: &Image) -> (gio::Menu, gio::SimpleActionGr
     s2.append(Some(&gettext("Inspect")), Some("i.inspect"));
     s2.append(Some(&gettext("Copy ID")), Some("i.copy"));
     menu.append_section(None, &s2);
+    if !img.dangling {
+        let s3 = gio::Menu::new();
+        s3.append(Some(&gettext("Scan for Vulnerabilities")), Some("i.scan"));
+        s3.append(
+            Some(&gettext("Export Software Bill of Materials…")),
+            Some("i.sbom"),
+        );
+        menu.append_section(None, &s3);
+    }
+    {
+        let ctx = ctx.clone();
+        let r = r.clone();
+        widgets::add_action(&group, "scan", move || super::scan::scan(&ctx, r.clone()));
+    }
+    {
+        let ctx = ctx.clone();
+        let r = r.clone();
+        widgets::add_action(&group, "sbom", move || super::scan::sbom(&ctx, r.clone()));
+    }
 
     {
         let ctx = ctx.clone();

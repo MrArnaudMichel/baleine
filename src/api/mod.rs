@@ -19,6 +19,7 @@ mod images;
 mod networks;
 pub mod registry;
 mod run;
+mod scan;
 mod stats;
 mod system;
 mod volumes;
@@ -30,6 +31,7 @@ pub use files::*;
 pub use images::*;
 pub use networks::*;
 pub use run::*;
+pub use scan::*;
 pub use stats::*;
 pub use system::*;
 pub use volumes::*;
@@ -640,6 +642,40 @@ mod live {
             for v in ["baleine-vol-a", "baleine-vol-b", "baleine-vol-c"] {
                 remove_volume(v.into()).await.unwrap();
             }
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn scan_and_sbom() {
+        rt().block_on(async {
+            connect().await;
+            let r = scan_image("docker.io/library/alpine:latest".into())
+                .await
+                .unwrap();
+            assert!(r.os.starts_with("alpine"), "{r:?}");
+            let dest = std::env::temp_dir().join("baleine-sbom.json");
+            export_sbom(
+                "docker.io/library/alpine:latest".into(),
+                "cyclonedx".into(),
+                dest.clone(),
+            )
+            .await
+            .unwrap();
+            let sbom: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&dest).unwrap()).unwrap();
+            assert_eq!(sbom["bomFormat"], "CycloneDX");
+            assert!(sbom["components"].as_array().is_some_and(|c| !c.is_empty()));
+            let helpers = docker()
+                .unwrap()
+                .list_containers(Some(qp::ListContainersOptions {
+                    all: true,
+                    filters: Some(HashMap::from([("label".into(), vec![HELPER_LABEL.into()])])),
+                    ..Default::default()
+                }))
+                .await
+                .unwrap();
+            assert!(helpers.is_empty(), "scan containers are removed");
         });
     }
 }
