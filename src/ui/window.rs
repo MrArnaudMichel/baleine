@@ -30,7 +30,7 @@ impl Section {
         Section::Engine,
     ];
 
-    fn title(self) -> String {
+    pub fn title(self) -> String {
         match self {
             Section::Containers => gettext("Containers"),
             Section::Images => gettext("Images"),
@@ -42,7 +42,7 @@ impl Section {
         }
     }
 
-    fn icon(self) -> &'static str {
+    pub fn icon(self) -> &'static str {
         match self {
             Section::Containers => "container-symbolic",
             Section::Images => "image-layers-symbolic",
@@ -407,6 +407,23 @@ impl Window {
             }
         }));
         let w = Rc::downgrade(&this);
+        *ctx.search_in.borrow_mut() = Some(Rc::new(move |s, text| {
+            let Some(w) = w.upgrade() else { return };
+            w.show_section(s);
+            if let Some(bar) = w.pages.search_bar(s) {
+                bar.set_search_mode(true);
+                if let Some(entry) = bar
+                    .child()
+                    .and_downcast::<adw::Clamp>()
+                    .and_then(|c| c.child())
+                    .and_downcast::<gtk::SearchEntry>()
+                {
+                    entry.set_text(&text);
+                    entry.set_position(-1);
+                }
+            }
+        }));
+        let w = Rc::downgrade(&this);
         *ctx.reconnect.borrow_mut() = Some(Rc::new(move || {
             if let Some(w) = w.upgrade() {
                 w.connect();
@@ -486,6 +503,8 @@ impl Window {
         let ctx = self.ctx.clone();
         widgets::add_action(&group, "compose", move || super::compose::open_file(&ctx));
         let ctx = self.ctx.clone();
+        widgets::add_action(&group, "palette", move || super::palette::open(&ctx));
+        let ctx = self.ctx.clone();
         widgets::add_action(&group, "usage", move || {
             if ctx.engine.borrow().is_some() {
                 super::stats::open_overview(&ctx);
@@ -563,6 +582,7 @@ impl Window {
             app.set_accels_for_action("win.compose", &["<Control>o"]);
             app.set_accels_for_action("win.usage", &["<Control><Shift>u"]);
             app.set_accels_for_action("win.search", &["<Control>f"]);
+            app.set_accels_for_action("win.palette", &["<Control>k"]);
             for i in 0..Section::ALL.len() {
                 let target = (i as i32).to_variant();
                 let detailed = gio::Action::print_detailed_name("win.section", Some(&target));

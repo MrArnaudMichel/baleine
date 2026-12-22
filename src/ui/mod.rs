@@ -15,6 +15,7 @@ pub mod image_details;
 pub mod images;
 pub mod logs;
 pub mod networks;
+pub mod palette;
 pub mod preferences;
 pub mod registries;
 pub mod run_dialog;
@@ -46,6 +47,8 @@ pub struct Ctx {
     pub engine: RefCell<Option<crate::engine::EngineInfo>>,
     /// Called to jump to another section (set by the window).
     pub navigate: RefCell<Option<Rc<dyn Fn(window::Section)>>>,
+    /// Called to show a section with a search (set by the window).
+    pub search_in: RefCell<Option<Rc<dyn Fn(window::Section, String)>>>,
     /// Called when the connection is lost or must be re-established.
     pub reconnect: RefCell<Option<Rc<dyn Fn()>>>,
     /// Aggregated container resource usage shown in the sidebar footer.
@@ -74,6 +77,7 @@ impl Ctx {
             refresh_pending: Cell::new(false),
             engine: RefCell::new(None),
             navigate: RefCell::new(None),
+            search_in: RefCell::new(None),
             reconnect: RefCell::new(None),
             usage_label: gtk::Label::new(None),
             engine_control: RefCell::new(None),
