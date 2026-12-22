@@ -223,6 +223,7 @@ impl Window {
             .primary(true)
             .tooltip_text(gettext("Main Menu"))
             .build();
+        widgets::a11y_from_tooltip(&menu_button);
         sidebar_header.pack_end(&menu_button);
         sidebar_header.pack_end(&ctx.tasks.button);
 
@@ -1013,6 +1014,7 @@ fn engine_switcher() -> gtk::MenuButton {
         .valign(gtk::Align::Center)
         .direction(gtk::ArrowType::Up)
         .build();
+    widgets::a11y_from_tooltip(&button);
     button.add_css_class("flat");
     button.set_create_popup_func(|b| {
         // The radio marks follow the state of win.engine: bring it up to date.

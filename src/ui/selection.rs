@@ -28,6 +28,7 @@ impl Selection {
             .icon_name("selection-mode-symbolic")
             .tooltip_text(gettext("Select"))
             .build();
+        super::widgets::a11y_from_tooltip(&toggle);
         header.pack_end(&toggle);
         let bar = gtk::ActionBar::new();
         bar.set_revealed(false);

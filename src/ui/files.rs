@@ -66,6 +66,7 @@ impl FilesView {
             .tooltip_text(gettext("Upload here (or drop files on the list)"))
             .css_classes(["flat"])
             .build();
+        widgets::a11y_from_tooltip(&upload);
         bar.append(&up);
         bar.append(&home);
         bar.append(&path_entry);

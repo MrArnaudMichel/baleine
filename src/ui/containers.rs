@@ -56,6 +56,7 @@ impl ContainersPage {
             .icon_name("selection-mode-symbolic")
             .tooltip_text(gettext("Select"))
             .build();
+        widgets::a11y_from_tooltip(&select_toggle);
         header.pack_end(&select_toggle);
         let sort = sort_button(
             &[

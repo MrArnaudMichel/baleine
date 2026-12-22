@@ -14,6 +14,15 @@ pub fn icon_button(icon: &str, tooltip: &str) -> gtk::Button {
     b
 }
 
+/// Give an icon-only button its tooltip as accessible name: GTK uses a
+/// tooltip only as the description, and screen readers would announce
+/// "button" alone.
+pub fn a11y_from_tooltip(w: &(impl IsA<gtk::Widget> + IsA<gtk::Accessible>)) {
+    if let Some(t) = w.tooltip_text() {
+        w.update_property(&[gtk::accessible::Property::Label(&t)]);
+    }
+}
+
 pub fn pill_button(label: &str, suggested: bool) -> gtk::Button {
     let b = gtk::Button::with_label(label);
     b.add_css_class("pill");
@@ -42,6 +51,18 @@ pub fn status_dot(class: &str) -> gtk::Image {
     i.add_css_class("status-dot");
     i.add_css_class(class);
     i.set_valign(gtk::Align::Center);
+    // The color alone carries the state: say it in words too.
+    let state = match class {
+        "status-running" => gettext("Running"),
+        "status-paused" => gettext("Paused"),
+        "status-restarting" => gettext("Restarting"),
+        "status-created" => gettext("Created"),
+        "status-unhealthy" => gettext("Unhealthy"),
+        "status-dead" => gettext("Dead"),
+        _ => gettext("Stopped"),
+    };
+    i.set_tooltip_text(Some(&state));
+    i.update_property(&[gtk::accessible::Property::Label(&state)]);
     i
 }
 
@@ -166,6 +187,7 @@ pub fn search_bar(
         .icon_name("system-search-symbolic")
         .tooltip_text(gettext("Search"))
         .build();
+    a11y_from_tooltip(&toggle);
     toggle
         .bind_property("active", &bar, "search-mode-enabled")
         .bidirectional()
@@ -227,6 +249,7 @@ pub fn menu_button(menu: &gio::Menu, tooltip: &str) -> gtk::MenuButton {
         .valign(gtk::Align::Center)
         .build();
     b.add_css_class("flat");
+    a11y_from_tooltip(&b);
     b
 }
 
@@ -329,11 +352,13 @@ pub fn sort_button(choices: &[(String, &str)], action: &str) -> gtk::MenuButton 
     }
     let section = gio::Menu::new();
     section.append_section(Some(&gettextrs::gettext("Sort By")), &menu);
-    gtk::MenuButton::builder()
+    let b = gtk::MenuButton::builder()
         .icon_name("view-sort-descending-symbolic")
         .menu_model(&section)
         .tooltip_text(gettextrs::gettext("Sort"))
-        .build()
+        .build();
+    a11y_from_tooltip(&b);
+    b
 }
 
 /// Add a keyboard shortcut (`accel` as in "<Control>k") to `controller`.
@@ -367,9 +392,12 @@ pub fn compact(button: &gtk::Button, compact: bool) {
         }
     }
     labels(content.upcast_ref(), !compact);
+    let label = content.label().replace('_', "");
     if compact && button.tooltip_text().is_none() {
-        button.set_tooltip_text(Some(&content.label().replace('_', "")));
+        button.set_tooltip_text(Some(&label));
     }
+    // A hidden label no longer names the button for screen readers.
+    button.update_property(&[gtk::accessible::Property::Label(&label)]);
 }
 
 /// On phones, hide the page title and less used header buttons, so that the

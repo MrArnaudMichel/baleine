@@ -171,16 +171,19 @@ impl LogsView {
             .tooltip_text(gettext("Follow new output"))
             .active(true)
             .build();
+        widgets::a11y_from_tooltip(&follow);
         let timestamps = gtk::ToggleButton::builder()
             .icon_name("preferences-system-time-symbolic")
             .tooltip_text(gettext("Show timestamps"))
             .active(s.log_timestamps)
             .build();
+        widgets::a11y_from_tooltip(&timestamps);
         let wrap = gtk::ToggleButton::builder()
             .icon_name("format-justify-left-symbolic")
             .tooltip_text(gettext("Wrap lines"))
             .active(s.log_wrap)
             .build();
+        widgets::a11y_from_tooltip(&wrap);
         let filter_menu = gtk::gio::Menu::new();
         let opts = gtk::gio::Menu::new();
         opts.append(
@@ -207,6 +210,7 @@ impl LogsView {
             .tooltip_text(gettext("Filter"))
             .css_classes(["flat"])
             .build();
+        widgets::a11y_from_tooltip(&filter_button);
         let copy = widgets::icon_button("edit-copy-symbolic", &gettext("Copy shown lines"));
         let save = widgets::icon_button("document-save-symbolic", &gettext("Save shown lines…"));
         let clear = widgets::icon_button("edit-clear-all-symbolic", &gettext("Clear view"));

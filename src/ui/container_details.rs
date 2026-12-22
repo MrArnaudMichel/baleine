@@ -409,6 +409,8 @@ impl ContainerDetails {
                 })
                 .build(),
         ));
+        // The new content brings its label back: hide it again on phones.
+        widgets::compact(&self.toggle, self.ctx.layout() >= super::Layout::Narrow);
         if active {
             self.toggle.remove_css_class("suggested-action");
         } else {

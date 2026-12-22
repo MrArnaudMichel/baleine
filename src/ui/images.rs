@@ -54,6 +54,7 @@ impl ImagesPage {
             .menu_model(&menu)
             .tooltip_text(gettext("More actions"))
             .build();
+        widgets::a11y_from_tooltip(&more);
         header.pack_end(&more);
         let selection = super::selection::Selection::new(&ctx, &header, &toolbar);
         let sort = widgets::sort_button(
