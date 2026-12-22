@@ -49,6 +49,21 @@ pub fn open(ctx: &Rc<Ctx>, c: &Container, tab: Option<&str>) {
     ctx.push_owned(&d.page.clone(), d);
 }
 
+/// Open a container known only by its ID (or name), as from a notification.
+pub fn open_id(ctx: &Rc<Ctx>, id: String, tab: Option<&'static str>) {
+    let c = ctx.clone();
+    ctx.spawn(
+        gettext("Cannot open the container"),
+        api::list_containers(),
+        move |list| {
+            match list.iter().find(|x| x.id == id || x.name == id) {
+                Some(x) => open(&c, x, tab),
+                None => c.toast(&gettext("The container no longer exists")),
+            }
+        },
+    );
+}
+
 impl ContainerDetails {
     fn new(ctx: Rc<Ctx>, c: &Container) -> Rc<Self> {
         let (page, toolbar, header) = widgets::nav_page(&c.name, &format!("container-{}", c.id));

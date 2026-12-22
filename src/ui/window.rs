@@ -949,6 +949,10 @@ impl Window {
         let n = gio::Notification::new(&title);
         n.set_body(Some(&body));
         n.set_icon(&gio::ThemedIcon::new("fr.arnaudmichel.baleine"));
+        let id = ev.id.to_variant();
+        n.set_default_action_and_target_value("app.show-container", Some(&id));
+        n.add_button_with_target_value(&gettext("Show Logs"), "app.show-container", Some(&id));
+        n.add_button_with_target_value(&gettext("Restart"), "app.restart-container", Some(&id));
         if let Some(app) = self.window.application() {
             app.send_notification(Some(&format!("container-{}", ev.id)), &n);
         }

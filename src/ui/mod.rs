@@ -31,7 +31,7 @@ pub mod window;
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::glib;
+use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;
@@ -271,15 +271,41 @@ impl Ctx {
             });
         }
         let ctx = self.clone();
+        let title = title.to_string();
         glib::spawn_future_local(async move {
             let result = fut.await;
             task.finish();
             match result {
-                Ok(v) => on_ok(v),
+                Ok(v) => {
+                    ctx.notify_done(&title, None);
+                    on_ok(v)
+                }
                 Err(e) if e.is::<crate::runtime::Cancelled>() => {}
-                Err(e) => ctx.error(&what, &e),
+                Err(e) => {
+                    ctx.notify_done(&title, Some(&what));
+                    ctx.error(&what, &e)
+                }
             }
         });
+    }
+
+    /// Tell the desktop that a long task ended, if the window is in the
+    /// background (a toast would go unseen). `failed` is the error title.
+    fn notify_done(&self, title: &str, failed: Option<&str>) {
+        if self.window.is_active() || !crate::config::get().notifications {
+            return;
+        }
+        let Some(app) = self.window.application() else {
+            return;
+        };
+        let n = gio::Notification::new(failed.unwrap_or(title));
+        n.set_body(Some(&match failed {
+            Some(_) => title.to_string(),
+            None => gettext("Done"),
+        }));
+        n.set_icon(&gio::ThemedIcon::new("fr.arnaudmichel.baleine"));
+        n.set_default_action("app.present");
+        app.send_notification(None, &n);
     }
 
     /// Run an action that changes engine state; toast `done` on success, then refresh.

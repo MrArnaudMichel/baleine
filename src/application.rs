@@ -108,6 +108,37 @@ fn setup_actions(app: &adw::Application) {
     });
     app.add_action(&help);
     app.set_accels_for_action("app.help", &["F1"]);
+
+    // Targets of the buttons of desktop notifications: they work even when
+    // the window is hidden behind others, and bring it forward.
+    let show = gio::SimpleAction::new("show-container", Some(glib::VariantTy::STRING));
+    show.connect_activate(|_, v| {
+        let ctx = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx()));
+        if let (Some(ctx), Some(id)) = (ctx, v.and_then(|v| v.get::<String>())) {
+            ctx.window.present();
+            crate::ui::container_details::open_id(&ctx, id, Some("logs"));
+        }
+    });
+    app.add_action(&show);
+    let restart = gio::SimpleAction::new("restart-container", Some(glib::VariantTy::STRING));
+    restart.connect_activate(|_, v| {
+        let ctx = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx()));
+        if let (Some(ctx), Some(id)) = (ctx, v.and_then(|v| v.get::<String>())) {
+            ctx.act(
+                gettext("Cannot restart container"),
+                crate::api::container_action(id, crate::api::ContainerAction::Restart),
+                Some(gettext("Container restarted")),
+            );
+        }
+    });
+    app.add_action(&restart);
+    let present = gio::SimpleAction::new("present", None);
+    present.connect_activate(|_, _| {
+        if let Some(ctx) = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx())) {
+            ctx.window.present();
+        }
+    });
+    app.add_action(&present);
 }
 
 /// The user guide, kept with the code so that it matches the release.
