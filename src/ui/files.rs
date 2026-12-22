@@ -4,7 +4,7 @@ use super::{Ctx, dialogs, widgets};
 use crate::api::{self, FileEntry};
 use crate::format;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -531,7 +531,7 @@ impl FilesView {
                 ctx2.toast(&if n == 1 {
                     gettext("Uploaded")
                 } else {
-                    gettext("{} items uploaded").replace("{}", &n.to_string())
+                    ngettext("{} item uploaded", "{} items uploaded", n as u32).replace("{}", &n.to_string())
                 });
                 if let Some(w) = w.upgrade() {
                     w.reload();

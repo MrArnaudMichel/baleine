@@ -107,7 +107,7 @@ impl NetworksPage {
                         gettext("Cannot remove networks"),
                         api::prune_networks(),
                         move |n| {
-                            c2.toast(&gettext("{} networks removed").replace("{}", &n.to_string()));
+                            c2.toast(&ngettext("{} network removed", "{} networks removed", n as u32).replace("{}", &n.to_string()));
                             c2.schedule_refresh();
                         },
                     );

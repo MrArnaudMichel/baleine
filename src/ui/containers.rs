@@ -4,7 +4,7 @@ use super::{Ctx, dialogs, widgets};
 use crate::api::{self, Container, ContainerAction, Stats};
 use crate::format;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -428,7 +428,7 @@ impl ContainersPage {
 
         let running = items.iter().filter(|c| c.is_running()).count();
         self.summary.set_text(
-            &gettext("{total} containers · {running} running")
+            &ngettext("{total} container · {running} running", "{total} containers · {running} running", items.len() as u32)
                 .replace("{total}", &items.len().to_string())
                 .replace("{running}", &running.to_string()),
         );
@@ -506,7 +506,7 @@ impl ContainersPage {
             .use_markup(false)
             .title(&pod.name)
             .subtitle(
-                gettext("Pod · {status} · {n} containers")
+                ngettext("Pod · {status} · {n} container", "Pod · {status} · {n} containers", pod.containers.len() as u32)
                     .replace("{status}", &pod.status)
                     .replace("{n}", &pod.containers.len().to_string()),
             )
@@ -687,7 +687,7 @@ impl ContainersPage {
                 let ok = ctx
                     .confirm(
                         &gettext("Delete Project Containers?"),
-                        &gettext("All {n} containers of “{p}” will be stopped and deleted. Volumes are kept.")
+                        &ngettext("The container of “{p}” will be stopped and deleted. Volumes are kept.", "All {n} containers of “{p}” will be stopped and deleted. Volumes are kept.", ids.len() as u32)
                             .replace("{n}", &ids.len().to_string())
                             .replace("{p}", &name),
                         &gettext("Delete"),
@@ -1148,7 +1148,7 @@ impl ContainersPage {
     fn update_selection_label(&self) {
         let n = self.selected.borrow().len();
         self.selected_label
-            .set_text(&gettext("{} selected").replace("{}", &n.to_string()));
+            .set_text(&ngettext("{} selected", "{} selected", n as u32).replace("{}", &n.to_string()));
     }
 
     fn bulk(self: &Rc<Self>, action: ContainerAction) {
@@ -1163,7 +1163,7 @@ impl ContainersPage {
                 let ok = ctx
                     .confirm(
                         &gettext("Delete Containers?"),
-                        &gettext("{} containers will be stopped and permanently deleted.")
+                        &ngettext("{} container will be stopped and permanently deleted.", "{} containers will be stopped and permanently deleted.", ids.len() as u32)
                             .replace("{}", &ids.len().to_string()),
                         &gettext("Delete"),
                         true,
@@ -1184,7 +1184,7 @@ impl ContainersPage {
                     results.into_iter().collect::<anyhow::Result<Vec<_>>>()?;
                     Ok(())
                 },
-                Some(gettext("{} containers updated").replace("{}", &n.to_string())),
+                Some(ngettext("{} container updated", "{} containers updated", n as u32).replace("{}", &n.to_string())),
             );
             if let Some(w) = w.upgrade() {
                 w.select_toggle.set_active(false);

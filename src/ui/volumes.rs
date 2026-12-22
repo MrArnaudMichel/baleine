@@ -189,7 +189,7 @@ impl VolumesPage {
         let total: i64 = items.iter().filter_map(|v| v.size).sum();
         let used = items.iter().filter(|v| !v.used_by.is_empty()).count();
         self.summary.set_text(
-            &gettext("{n} volumes · {used} in use · {size}")
+            &ngettext("{n} volume · {used} in use · {size}", "{n} volumes · {used} in use · {size}", items.len() as u32)
                 .replace("{n}", &items.len().to_string())
                 .replace("{used}", &used.to_string())
                 .replace("{size}", &format::bytes(total)),
@@ -452,7 +452,7 @@ impl VolumesPage {
                 api::prune_volumes(),
                 move |(n, space)| {
                     c2.toast(
-                        &gettext("{n} volumes removed, {size} reclaimed")
+                        &ngettext("{n} volume removed, {size} reclaimed", "{n} volumes removed, {size} reclaimed", n as u32)
                             .replace("{n}", &n.to_string())
                             .replace("{size}", &format::bytes(space)),
                     );

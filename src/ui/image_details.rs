@@ -4,7 +4,7 @@ use super::{Ctx, widgets};
 use crate::api;
 use crate::format;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::glib;
 use std::rc::Rc;
 
@@ -148,7 +148,7 @@ pub fn open(ctx: &Rc<Ctx>, reference: String) {
                 let layers = adw::PreferencesGroup::builder()
                     .title(gettext("Layers"))
                     .description(
-                        gettext("{} layers, newest first")
+                        ngettext("{} layer, newest first", "{} layers, newest first", history.len() as u32)
                             .replace("{}", &history.len().to_string()),
                     )
                     .build();

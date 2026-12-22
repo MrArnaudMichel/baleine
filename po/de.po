@@ -5,8 +5,8 @@ msgid ""
 msgstr ""
 "Project-Id-Version: baleine\n"
 "Report-Msgid-Bugs-To: https://github.com/MrArnaudMichel/baleine/issues\n"
-"POT-Creation-Date: 2026-12-16 14:18+0800\n"
-"PO-Revision-Date: 2026-12-16 14:18+0800\n"
+"POT-Creation-Date: 2026-12-22 23:53+0800\n"
+"PO-Revision-Date: 2026-12-22 23:53+0800\n"
 "Last-Translator: Arnaud Michel\n"
 "Language-Team: German\n"
 "Language: de\n"
@@ -14,6 +14,12 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Cannot restart container"
+msgstr "Container kann nicht neu gestartet werden"
+
+msgid "Container restarted"
+msgstr "Container neu gestartet"
 
 msgid "Manage containers, images, volumes and networks of Docker or Podman, with a native GNOME interface."
 msgstr "Verwalten Sie Container, Images, Volumes und Netzwerke von Docker oder Podman mit einer nativen GNOME-Oberfläche."
@@ -33,11 +39,20 @@ msgstr "Einstellungen"
 msgid "Keyboard Shortcuts"
 msgstr "Tastenkürzel"
 
+msgid "Search Everything"
+msgstr "Alles durchsuchen"
+
+msgid "Search in Page"
+msgstr "Auf der Seite suchen"
+
 msgid "Refresh"
 msgstr "Aktualisieren"
 
-msgid "Search"
-msgstr "Suchen"
+msgid "Resource Usage"
+msgstr "Ressourcennutzung"
+
+msgid "Help"
+msgstr "Hilfe"
 
 msgid "Close Window"
 msgstr "Fenster schließen"
@@ -53,6 +68,51 @@ msgstr "Container ausführen"
 
 msgid "Pull an Image"
 msgstr "Image herunterladen"
+
+msgid "Open a Compose File"
+msgstr "Compose-Datei öffnen"
+
+msgid "Lists"
+msgstr "Listen"
+
+msgid "Select / Select All"
+msgstr "Auswählen / Alles auswählen"
+
+msgid "Delete Selected Items"
+msgstr "Ausgewählte Elemente löschen"
+
+msgid "Leave Selection"
+msgstr "Auswahl verlassen"
+
+msgid "Container Page"
+msgstr "Container-Seite"
+
+msgid "Logs"
+msgstr "Protokolle"
+
+msgid "Inspect"
+msgstr "Untersuchen"
+
+msgid "Exec"
+msgstr "Terminal"
+
+msgid "Files"
+msgstr "Dateien"
+
+msgid "Stats"
+msgstr "Statistik"
+
+msgid "Start or Stop"
+msgstr "Starten oder stoppen"
+
+msgid "Pause or Resume"
+msgstr "Anhalten oder fortsetzen"
+
+msgid "Restart"
+msgstr "Neu starten"
+
+msgid "Delete"
+msgstr "Löschen"
 
 msgid "Navigation"
 msgstr "Navigation"
@@ -180,6 +240,9 @@ msgstr "Build — {}"
 msgid "Building…"
 msgstr "Wird gebaut …"
 
+msgid "Building {}"
+msgstr "{} wird gebaut"
+
 msgid "Build failed: {}"
 msgstr "Build fehlgeschlagen: {}"
 
@@ -192,50 +255,125 @@ msgstr "{} erfolgreich gebaut"
 msgid "Build Completed"
 msgstr "Build abgeschlossen"
 
+msgid "Build cancelled"
+msgstr "Build abgebrochen"
+
+msgid "Build Cancelled"
+msgstr "Build abgebrochen"
+
 msgid "Image {} built"
 msgstr "Image {} gebaut"
 
-msgid "Show image"
-msgstr "Image anzeigen"
+msgid "Compose files"
+msgstr "Compose-Dateien"
+
+msgid "_Up"
+msgstr "_Starten"
+
+msgid "Create and start the services (compose up)"
+msgstr "Dienste erstellen und starten (compose up)"
+
+msgid "_Down"
+msgstr "_Beenden"
+
+msgid "Stop and remove the containers and networks (compose down)"
+msgstr "Container und Netzwerke stoppen und entfernen (compose down)"
+
+msgid "Pull Images"
+msgstr "Images herunterladen"
+
+msgid "Pull and Recreate"
+msgstr "Herunterladen und neu erstellen"
+
+msgid "Build and Start"
+msgstr "Bauen und starten"
 
 msgid "Stop"
 msgstr "Stoppen"
 
+msgid "Down and Delete Volumes"
+msgstr "Beenden und Volumes löschen"
+
+msgid "More actions"
+msgstr "Weitere Aktionen"
+
+msgid "Logs of all services"
+msgstr "Protokolle aller Dienste"
+
+msgid "Services"
+msgstr "Dienste"
+
+msgid "Output"
+msgstr "Ausgabe"
+
+msgid "Compose File"
+msgstr "Compose-Datei"
+
+msgid "Open in Editor"
+msgstr "Im Editor öffnen"
+
+msgid "Starting {}"
+msgstr "{} wird gestartet"
+
+msgid "Stopping {}"
+msgstr "{} wird gestoppt"
+
+msgid "Pulling {}"
+msgstr "{} wird heruntergeladen"
+
+msgid "Updating {}"
+msgstr "{} wird aktualisiert"
+
+msgid "Restarting {}"
+msgstr "{} wird neu gestartet"
+
+msgid "Delete the Project Volumes?"
+msgstr "Volumes des Projekts löschen?"
+
+msgid "The containers, networks and named volumes of “{}” will be deleted, with the data stored in the volumes."
+msgstr "Die Container, Netzwerke und benannten Volumes von „{}“ werden gelöscht, samt den Daten in den Volumes."
+
+msgid "Cannot read the compose file"
+msgstr "Compose-Datei kann nicht gelesen werden"
+
+msgid "The compose file was not found."
+msgstr "Die Compose-Datei wurde nicht gefunden."
+
+msgid "Cannot list containers"
+msgstr "Container können nicht aufgelistet werden"
+
+msgid "No containers: start the project with Up"
+msgstr "Keine Container: Projekt mit Starten starten"
+
+msgid "Logs of {}"
+msgstr "Protokolle von {}"
+
+msgid "cancelled"
+msgstr "abgebrochen"
+
+msgid "Done"
+msgstr "Fertig"
+
+msgid "Compose failed: {}"
+msgstr "Compose fehlgeschlagen: {}"
+
+msgid "Cannot open the container"
+msgstr "Container kann nicht geöffnet werden"
+
+msgid "The container no longer exists"
+msgstr "Der Container existiert nicht mehr"
+
+msgid "Show image"
+msgstr "Image anzeigen"
+
 msgid "Pause"
 msgstr "Pausieren"
-
-msgid "Restart"
-msgstr "Neu starten"
-
-msgid "Delete"
-msgstr "Löschen"
-
-msgid "Logs"
-msgstr "Protokolle"
-
-msgid "Inspect"
-msgstr "Untersuchen"
-
-msgid "Exec"
-msgstr "Terminal"
-
-msgid "Files"
-msgstr "Dateien"
-
-msgid "Stats"
-msgstr "Statistik"
 
 msgid "Cannot change container state"
 msgstr "Zustand des Containers kann nicht geändert werden"
 
 msgid "Cannot pause container"
 msgstr "Container kann nicht pausiert werden"
-
-msgid "Cannot restart container"
-msgstr "Container kann nicht neu gestartet werden"
-
-msgid "Container restarted"
-msgstr "Container neu gestartet"
 
 msgid "Delete Container?"
 msgstr "Container löschen?"
@@ -315,23 +453,33 @@ msgstr "Nicht veröffentlicht"
 msgid "Open in Browser"
 msgstr "Im Browser öffnen"
 
+msgid "Copy Address"
+msgstr "Adresse kopieren"
+
 msgid "Mounts"
 msgstr "Einhängepunkte"
 
 msgid "Gateway"
 msgstr "Gateway"
 
+msgid "Copy IP Address"
+msgstr "IP-Adresse kopieren"
+
 msgid "Environment"
 msgstr "Umgebung"
 
-msgid "{} variables"
-msgstr "{} Variablen"
+msgid "{} variable"
+msgid_plural "{} variables"
+msgstr[0] "{} Variable"
+msgstr[1] "{} Variablen"
 
 msgid "Labels"
 msgstr "Labels"
 
-msgid "{} labels"
-msgstr "{} Labels"
+msgid "{} label"
+msgid_plural "{} labels"
+msgstr[0] "{} Label"
+msgstr[1] "{} Labels"
 
 msgid "Copy"
 msgstr "Kopieren"
@@ -347,6 +495,18 @@ msgstr "Container durchsuchen"
 
 msgid "Select"
 msgstr "Auswählen"
+
+msgid "Newest First"
+msgstr "Neueste zuerst"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Status"
+msgstr "Status"
+
+msgid "CPU Usage"
+msgstr "CPU-Auslastung"
 
 msgid "Container CPU usage"
 msgstr "CPU-Auslastung der Container"
@@ -366,14 +526,45 @@ msgstr "Container sind isolierte, laufende Instanzen von Images. Starten Sie ein
 msgid "Search Docker Hub"
 msgstr "Docker Hub durchsuchen"
 
-msgid "Cannot list containers"
-msgstr "Container können nicht aufgelistet werden"
+msgid "Running only"
+msgstr "Nur laufende"
 
-msgid "{total} containers · {running} running"
-msgstr "{total} Container · {running} laufen"
+msgid "{total} container · {running} running"
+msgid_plural "{total} containers · {running} running"
+msgstr[0] "{total} Container · {running} laufen"
+msgstr[1] "{total} Container · {running} laufen"
 
 msgid "No containers match the current filters"
 msgstr "Keine Container entsprechen den aktuellen Filtern"
+
+msgid "Pod · {status} · {n} container"
+msgid_plural "Pod · {status} · {n} containers"
+msgstr[0] "Pod · {status} · {n} Container"
+msgstr[1] "Pod · {status} · {n} Container"
+
+msgid "Stop pod"
+msgstr "Pod stoppen"
+
+msgid "Start pod"
+msgstr "Pod starten"
+
+msgid "Restart pod"
+msgstr "Pod neu starten"
+
+msgid "Delete pod"
+msgstr "Pod löschen"
+
+msgid "Delete Pod?"
+msgstr "Pod löschen?"
+
+msgid "“{}” and all its containers will be stopped and deleted."
+msgstr "„{}“ und alle seine Container werden gestoppt und gelöscht."
+
+msgid "Cannot change the pod"
+msgstr "Pod kann nicht geändert werden"
+
+msgid "Infrastructure container (holds the pod namespaces)"
+msgstr "Infrastruktur-Container (hält die Namensräume des Pods)"
 
 msgid "Compose project · {running}/{total} running"
 msgstr "Compose-Projekt · {running}/{total} laufen"
@@ -402,14 +593,19 @@ msgstr "Container des Projekts löschen"
 msgid "Delete Project Containers?"
 msgstr "Container des Projekts löschen?"
 
-msgid "All {n} containers of “{p}” will be stopped and deleted. Volumes are kept."
-msgstr "Alle {n} Container von „{p}“ werden gestoppt und gelöscht. Volumes bleiben erhalten."
+msgid "The container of “{p}” will be stopped and deleted. Volumes are kept."
+msgid_plural "All {n} containers of “{p}” will be stopped and deleted. Volumes are kept."
+msgstr[0] "Der Container von „{p}“ wird gestoppt und gelöscht. Volumes bleiben erhalten."
+msgstr[1] "Alle {n} Container von „{p}“ werden gestoppt und gelöscht. Volumes bleiben erhalten."
 
 msgid "Cannot delete project"
 msgstr "Projekt kann nicht gelöscht werden"
 
 msgid "Project deleted"
 msgstr "Projekt gelöscht"
+
+msgid "Open Compose Project"
+msgstr "Compose-Projekt öffnen"
 
 msgid "Open {} in the browser"
 msgstr "{} im Browser öffnen"
@@ -422,9 +618,6 @@ msgstr "Container kann nicht gestoppt werden"
 
 msgid "Cannot start container"
 msgstr "Container kann nicht gestartet werden"
-
-msgid "More actions"
-msgstr "Weitere Aktionen"
 
 msgid "View Logs"
 msgstr "Protokolle anzeigen"
@@ -453,6 +646,9 @@ msgstr "ID kopieren"
 msgid "Rename…"
 msgstr "Umbenennen …"
 
+msgid "Edit and Recreate…"
+msgstr "Bearbeiten und neu erstellen …"
+
 msgid "Create Image from Container…"
 msgstr "Image aus Container erstellen …"
 
@@ -480,6 +676,15 @@ msgstr "Image kann nicht erstellt werden"
 msgid "Image {} created"
 msgstr "Image {} erstellt"
 
+msgid "Copy “docker run” Command"
+msgstr "„docker run“-Befehl kopieren"
+
+msgid "Export as Compose File…"
+msgstr "Als Compose-Datei exportieren …"
+
+msgid "Cannot read the container settings"
+msgstr "Container-Einstellungen können nicht gelesen werden"
+
 msgid "“{}” is running. It will be stopped and permanently deleted."
 msgstr "„{}“ läuft. Er wird gestoppt und dauerhaft gelöscht."
 
@@ -487,25 +692,40 @@ msgid "“{}” will be permanently deleted."
 msgstr "„{}“ wird dauerhaft gelöscht."
 
 msgid "{} selected"
-msgstr "{} ausgewählt"
+msgid_plural "{} selected"
+msgstr[0] "{} ausgewählt"
+msgstr[1] "{} ausgewählt"
 
 msgid "Delete Containers?"
 msgstr "Container löschen?"
 
-msgid "{} containers will be stopped and permanently deleted."
-msgstr "{} Container werden gestoppt und dauerhaft gelöscht."
+msgid "{} container will be stopped and permanently deleted."
+msgid_plural "{} containers will be stopped and permanently deleted."
+msgstr[0] "{} Container wird gestoppt und endgültig gelöscht."
+msgstr[1] "{} Container werden gestoppt und endgültig gelöscht."
 
 msgid "Bulk action failed"
 msgstr "Sammelaktion fehlgeschlagen"
 
-msgid "{} containers updated"
-msgstr "{} Container aktualisiert"
+msgid "{} container updated"
+msgid_plural "{} containers updated"
+msgstr[0] "{} Container aktualisiert"
+msgstr[1] "{} Container aktualisiert"
 
 msgid "of {max}% ({n} CPUs available)"
 msgstr "von {max} % ({n} CPUs verfügbar)"
 
 msgid "of {} available"
 msgstr "von {} verfügbar"
+
+msgid "Save As"
+msgstr "Speichern unter"
+
+msgid "Saved {}"
+msgstr "{} gespeichert"
+
+msgid "Cannot save the file"
+msgstr "Datei kann nicht gespeichert werden"
 
 msgid "Cannot inspect"
 msgstr "Untersuchen nicht möglich"
@@ -630,8 +850,10 @@ msgstr "Gesamt: {}"
 msgid "{} reclaimable"
 msgstr "{} freigebbar"
 
-msgid "{count} items · {size} · {rec} reclaimable"
-msgstr "{count} Elemente · {size} · {rec} freigebbar"
+msgid "{count} item · {size} · {rec} reclaimable"
+msgid_plural "{count} items · {size} · {rec} reclaimable"
+msgstr[0] "{count} Element · {size} · {rec} freigebbar"
+msgstr[1] "{count} Elemente · {size} · {rec} freigebbar"
 
 msgid "Clean {}?"
 msgstr "{} bereinigen?"
@@ -672,8 +894,8 @@ msgstr "Wird bereinigt …"
 msgid "Parent folder"
 msgstr "Übergeordneter Ordner"
 
-msgid "Root folder"
-msgstr "Wurzelordner"
+msgid "Top folder"
+msgstr "Oberster Ordner"
 
 msgid "Reload"
 msgstr "Neu laden"
@@ -681,11 +903,20 @@ msgstr "Neu laden"
 msgid "New folder…"
 msgstr "Neuer Ordner …"
 
-msgid "Upload a file here…"
-msgstr "Datei hierher hochladen …"
+msgid "Upload Files…"
+msgstr "Dateien hochladen …"
+
+msgid "Upload a Folder…"
+msgstr "Ordner hochladen …"
+
+msgid "Upload here (or drop files on the list)"
+msgstr "Hierher hochladen (oder Dateien auf die Liste ziehen)"
 
 msgid "Cannot Read Folder"
 msgstr "Ordner kann nicht gelesen werden"
+
+msgid "Try Again"
+msgstr "Erneut versuchen"
 
 msgid "The container must be running and provide the “ls” command."
 msgstr "Der Container muss laufen und den Befehl „ls“ bereitstellen."
@@ -695,6 +926,15 @@ msgstr "Leerer Ordner"
 
 msgid "Open"
 msgstr "Öffnen"
+
+msgid "Edit"
+msgstr "Bearbeiten"
+
+msgid "Download Folder…"
+msgstr "Ordner herunterladen …"
+
+msgid "Save as Archive…"
+msgstr "Als Archiv speichern …"
 
 msgid "Save As…"
 msgstr "Speichern unter …"
@@ -738,14 +978,46 @@ msgstr "Neuer Ordner"
 msgid "Cannot create folder"
 msgstr "Ordner kann nicht erstellt werden"
 
-msgid "Upload to Container"
-msgstr "In Container hochladen"
+msgid "Upload a Folder to the Container"
+msgstr "Ordner in den Container hochladen"
 
-msgid "Cannot upload file"
-msgstr "Datei kann nicht hochgeladen werden"
+msgid "Upload Files to the Container"
+msgstr "Dateien in den Container hochladen"
 
-msgid "File uploaded"
-msgstr "Datei hochgeladen"
+msgid "Uploading to {}"
+msgstr "Hochladen nach {}"
+
+msgid "Cannot upload"
+msgstr "Hochladen nicht möglich"
+
+msgid "Uploaded"
+msgstr "Hochgeladen"
+
+msgid "{} item uploaded"
+msgid_plural "{} items uploaded"
+msgstr[0] "{} Element hochgeladen"
+msgstr[1] "{} Elemente hochgeladen"
+
+msgid "Download Into…"
+msgstr "Herunterladen nach …"
+
+msgid "Downloading {}"
+msgstr "{} wird heruntergeladen"
+
+msgid "Cannot download"
+msgstr "Herunterladen nicht möglich"
+
+msgid "Downloaded into {}"
+msgstr "Nach {} heruntergeladen"
+
+msgid "Only text files under 2 MB can be edited"
+msgstr "Nur Textdateien unter 2 MB können bearbeitet werden"
+
+msgid "Only UTF-8 text files can be edited"
+msgstr "Nur UTF-8-Textdateien können bearbeitet werden"
+
+msgid "Save"
+msgstr "Speichern"
 
 msgid "Search images on Docker Hub"
 msgstr "Images auf Docker Hub suchen"
@@ -783,6 +1055,12 @@ msgstr "Ausführen"
 msgid "Image Not Found"
 msgstr "Image nicht gefunden"
 
+msgid "Digest"
+msgstr "Digest"
+
+msgid "Copy Digest"
+msgstr "Digest kopieren"
+
 msgid "Tags"
 msgstr "Tags"
 
@@ -801,8 +1079,10 @@ msgstr "Kein Container verwendet dieses Image."
 msgid "Layers"
 msgstr "Schichten"
 
-msgid "{} layers, newest first"
-msgstr "{} Schichten, neueste zuerst"
+msgid "{} layer, newest first"
+msgid_plural "{} layers, newest first"
+msgstr[0] "{} Schicht, neueste zuerst"
+msgstr[1] "{} Schichten, neueste zuerst"
 
 msgid "_Pull"
 msgstr "_Herunterladen"
@@ -852,6 +1132,36 @@ msgstr "Images können nicht aufgelistet werden"
 msgid "No images match the current filters"
 msgstr "Keine Images entsprechen den aktuellen Filtern"
 
+msgid "Update"
+msgstr "Aktualisieren"
+
+msgid "A newer version is available in the registry: pull it"
+msgstr "Eine neuere Version ist in der Registry verfügbar: herunterladen"
+
+msgid "Run…"
+msgstr "Ausführen …"
+
+msgid "{} image will be deleted from this machine."
+msgid_plural "{} images will be deleted from this machine."
+msgstr[0] "{} Image wird von diesem Rechner gelöscht."
+msgstr[1] "{} Images werden von diesem Rechner gelöscht."
+
+msgid "{} of them is used by containers and will be kept."
+msgid_plural "{} of them are used by containers and will be kept."
+msgstr[0] "{} davon wird von Containern verwendet und bleibt erhalten."
+msgstr[1] "{} davon werden von Containern verwendet und bleiben erhalten."
+
+msgid "Delete Images?"
+msgstr "Images löschen?"
+
+msgid "Cannot delete some images"
+msgstr "Einige Images können nicht gelöscht werden"
+
+msgid "{} image deleted"
+msgid_plural "{} images deleted"
+msgstr[0] "{} Image gelöscht"
+msgstr[1] "{} Images gelöscht"
+
 msgid "Remove All Unused Images?"
 msgstr "Alle unbenutzten Images entfernen?"
 
@@ -870,8 +1180,10 @@ msgstr "Entfernen"
 msgid "Cannot clean up images"
 msgstr "Images können nicht bereinigt werden"
 
-msgid "{n} images removed, {size} reclaimed"
-msgstr "{n} Images entfernt, {size} freigegeben"
+msgid "{n} image removed, {size} reclaimed"
+msgid_plural "{n} images removed, {size} reclaimed"
+msgstr[0] "{n} Image entfernt, {size} freigegeben"
+msgstr[1] "{n} Images entfernt, {size} freigegeben"
 
 msgid "Image archives"
 msgstr "Image-Archive"
@@ -879,8 +1191,8 @@ msgstr "Image-Archive"
 msgid "Load Image"
 msgstr "Image laden"
 
-msgid "Loading image…"
-msgstr "Image wird geladen …"
+msgid "Loading {}"
+msgstr "{} wird geladen"
 
 msgid "Cannot load image"
 msgstr "Image kann nicht geladen werden"
@@ -900,6 +1212,12 @@ msgstr "Tag hinzufügen …"
 msgid "Save to File…"
 msgstr "In Datei speichern …"
 
+msgid "Scan for Vulnerabilities"
+msgstr "Auf Schwachstellen prüfen"
+
+msgid "Export Software Bill of Materials…"
+msgstr "Software-Stückliste exportieren …"
+
 msgid "Add Tag"
 msgstr "Tag hinzufügen"
 
@@ -918,8 +1236,8 @@ msgstr "Tag hinzugefügt"
 msgid "Save Image"
 msgstr "Image speichern"
 
-msgid "Saving image…"
-msgstr "Image wird gespeichert …"
+msgid "Saving {}"
+msgstr "{} wird gespeichert"
 
 msgid "Cannot save image"
 msgstr "Image kann nicht gespeichert werden"
@@ -960,17 +1278,68 @@ msgstr "Zeitstempel anzeigen"
 msgid "Wrap lines"
 msgstr "Zeilen umbrechen"
 
-msgid "Copy all"
-msgstr "Alles kopieren"
+msgid "Only Show Matching Lines"
+msgstr "Nur passende Zeilen anzeigen"
 
-msgid "Save to file…"
-msgstr "In Datei speichern …"
+msgid "Regular Expression"
+msgstr "Regulärer Ausdruck"
+
+msgid "All Levels"
+msgstr "Alle Stufen"
+
+msgid "Info and Above"
+msgstr "Info und höher"
+
+msgid "Warnings and Errors"
+msgstr "Warnungen und Fehler"
+
+msgid "Errors Only"
+msgstr "Nur Fehler"
+
+msgid "Levels"
+msgstr "Stufen"
+
+msgid "Filter"
+msgstr "Filtern"
+
+msgid "Copy shown lines"
+msgstr "Angezeigte Zeilen kopieren"
+
+msgid "Save shown lines…"
+msgstr "Angezeigte Zeilen speichern …"
 
 msgid "Clear view"
 msgstr "Ansicht leeren"
 
+msgid "Previous Match"
+msgstr "Vorheriger Treffer"
+
+msgid "Next Match"
+msgstr "Nächster Treffer"
+
+msgid "Show Timestamps"
+msgstr "Zeitstempel anzeigen"
+
+msgid "Copy Shown Lines"
+msgstr "Angezeigte Zeilen kopieren"
+
+msgid "Save Shown Lines…"
+msgstr "Angezeigte Zeilen speichern …"
+
+msgid "Clear View"
+msgstr "Ansicht leeren"
+
+msgid "Actions"
+msgstr "Aktionen"
+
+msgid "end of the logs of {} (container stopped)"
+msgstr "Ende der Protokolle von {} (Container gestoppt)"
+
 msgid "end of logs (container stopped)"
 msgstr "Ende der Protokolle (Container gestoppt)"
+
+msgid "Invalid pattern"
+msgstr "Ungültiges Muster"
 
 msgid "No matches"
 msgstr "Keine Treffer"
@@ -986,6 +1355,9 @@ msgstr "Protokolle können nicht gespeichert werden"
 
 msgid "Details"
 msgstr "Details"
+
+msgid "In progress…"
+msgstr "Läuft …"
 
 msgid "Copied to clipboard"
 msgstr "In die Zwischenablage kopiert"
@@ -1008,20 +1380,45 @@ msgstr "Benutzerdefinierte Netzwerke ohne Container werden gelöscht."
 msgid "Cannot remove networks"
 msgstr "Netzwerke können nicht entfernt werden"
 
-msgid "{} networks removed"
-msgstr "{} Netzwerke entfernt"
+msgid "{} network removed"
+msgid_plural "{} networks removed"
+msgstr[0] "{} Netzwerk entfernt"
+msgstr[1] "{} Netzwerke entfernt"
 
 msgid "Cannot list networks"
 msgstr "Netzwerke können nicht aufgelistet werden"
 
+msgid "{} network will be deleted."
+msgid_plural "{} networks will be deleted."
+msgstr[0] "{} Netzwerk wird gelöscht."
+msgstr[1] "{} Netzwerke werden gelöscht."
+
+msgid "{} network with connected containers will be kept."
+msgid_plural "{} networks with connected containers will be kept."
+msgstr[0] "{} Netzwerk mit verbundenen Containern bleibt erhalten."
+msgstr[1] "{} Netzwerke mit verbundenen Containern bleiben erhalten."
+
+msgid "Delete Networks?"
+msgstr "Netzwerke löschen?"
+
+msgid "Cannot delete some networks"
+msgstr "Einige Netzwerke können nicht gelöscht werden"
+
+msgid "{} network deleted"
+msgid_plural "{} networks deleted"
+msgstr[0] "{} Netzwerk gelöscht"
+msgstr[1] "{} Netzwerke gelöscht"
+
 msgid "internal"
 msgstr "intern"
 
+msgid "{} container"
+msgid_plural "{} containers"
+msgstr[0] "{} Container"
+msgstr[1] "{} Container"
+
 msgid "System"
 msgstr "System"
-
-msgid "{} containers"
-msgstr "{} Container"
 
 msgid "Connect a container"
 msgstr "Container verbinden"
@@ -1050,8 +1447,8 @@ msgstr "Container kann nicht getrennt werden"
 msgid "Container disconnected"
 msgstr "Container getrennt"
 
-msgid "Name"
-msgstr "Name"
+msgid "No networks match the search"
+msgstr "Keine Netzwerke passen zur Suche"
 
 msgid "Driver"
 msgstr "Treiber"
@@ -1095,6 +1492,39 @@ msgstr "Container kann nicht verbunden werden"
 msgid "Container connected"
 msgstr "Container verbunden"
 
+msgid "Go to section"
+msgstr "Zum Abschnitt"
+
+msgid "Run Container…"
+msgstr "Container ausführen …"
+
+msgid "Pull Image…"
+msgstr "Image herunterladen …"
+
+msgid "Open Compose File…"
+msgstr "Compose-Datei öffnen …"
+
+msgid "Search containers, images, volumes, networks and commands"
+msgstr "Container, Images, Volumes, Netzwerke und Befehle durchsuchen"
+
+msgid "Search"
+msgstr "Suchen"
+
+msgid "No results"
+msgstr "Keine Ergebnisse"
+
+msgid "Cannot search"
+msgstr "Suche nicht möglich"
+
+msgid "Container"
+msgstr "Container"
+
+msgid "Volume"
+msgstr "Volume"
+
+msgid "Network"
+msgstr "Netzwerk"
+
 msgid "Appearance"
 msgstr "Erscheinungsbild"
 
@@ -1134,6 +1564,12 @@ msgstr "Benachrichtigungen"
 msgid "Notify when a container crashes, runs out of memory or becomes unhealthy"
 msgstr "Benachrichtigen, wenn ein Container abstürzt, keinen Speicher mehr hat oder fehlerhaft wird"
 
+msgid "Check for image updates"
+msgstr "Nach Image-Aktualisierungen suchen"
+
+msgid "Compare local images with their registry every six hours"
+msgstr "Lokale Images alle sechs Stunden mit ihrer Registry vergleichen"
+
 msgid "Lines to load"
 msgstr "Zu ladende Zeilen"
 
@@ -1158,8 +1594,17 @@ msgstr "Eigene Adresse"
 msgid "Context"
 msgstr "Kontext"
 
-msgid "Address (unix:///path/to/socket or tcp://host:2375)"
-msgstr "Adresse (unix:///pfad/zum/socket oder tcp://host:2375)"
+msgid "Address (unix://, tcp://host:2376, https:// or ssh://user@host)"
+msgstr "Adresse (unix://, tcp://host:2376, https:// oder ssh://benutzer@host)"
+
+msgid "Use TLS for tcp:// addresses"
+msgstr "TLS für tcp://-Adressen verwenden"
+
+msgid "With the certificates of the directory below"
+msgstr "Mit den Zertifikaten aus dem Ordner unten"
+
+msgid "Certificate directory (ca.pem, cert.pem, key.pem)"
+msgstr "Zertifikatsordner (ca.pem, cert.pem, key.pem)"
 
 msgid "Detected Sockets"
 msgstr "Erkannte Sockets"
@@ -1191,6 +1636,72 @@ msgstr "Stoppbefehl"
 msgid "On Linux, containers run directly on your kernel instead of a virtual machine: there is no VM memory or CPU allocation to configure. Limit resources per container when running it."
 msgstr "Unter Linux laufen Container direkt auf Ihrem Kernel statt in einer virtuellen Maschine: Es gibt keine Speicher- oder CPU-Zuweisung einer VM zu konfigurieren. Begrenzen Sie die Ressourcen pro Container beim Ausführen."
 
+msgid "Registries"
+msgstr "Registrys"
+
+msgid "Logins"
+msgstr "Anmeldungen"
+
+msgid "Used to pull private images and to push. Baleine keeps its logins in your keyring; those of the Docker and Podman command lines are used too."
+msgstr "Zum Herunterladen privater Images und zum Hochladen. Baleine speichert seine Anmeldungen in Ihrem Schlüsselbund; die der Docker- und Podman-Befehlszeilen werden ebenfalls verwendet."
+
+msgid "_Log In…"
+msgstr "_Anmelden …"
+
+msgid "Cannot list registry logins"
+msgstr "Registry-Anmeldungen können nicht aufgelistet werden"
+
+msgid "Not logged in to any registry"
+msgstr "Bei keiner Registry angemeldet"
+
+msgid "Baleine"
+msgstr "Baleine"
+
+msgid "Docker command line"
+msgstr "Docker-Befehlszeile"
+
+msgid "Podman command line"
+msgstr "Podman-Befehlszeile"
+
+msgid "Log Out"
+msgstr "Abmelden"
+
+msgid "Cannot log out"
+msgstr "Abmelden nicht möglich"
+
+msgid "Logged out of {}"
+msgstr "Von {} abgemeldet"
+
+msgid "Managed by the command line: log out with “docker logout” or “podman logout”."
+msgstr "Von der Befehlszeile verwaltet: mit „docker logout“ oder „podman logout“ abmelden."
+
+msgid "Registry"
+msgstr "Registry"
+
+msgid "User Name"
+msgstr "Benutzername"
+
+msgid "Password or Access Token"
+msgstr "Passwort oder Zugriffstoken"
+
+msgid "Log In"
+msgstr "Anmelden"
+
+msgid "Log In to a Registry"
+msgstr "Bei einer Registry anmelden"
+
+msgid "Logged in to {}"
+msgstr "Bei {} angemeldet"
+
+msgid "Edit Container"
+msgstr "Container bearbeiten"
+
+msgid "Recreate"
+msgstr "Neu erstellen"
+
+msgid "Replace the container by a new one with these settings. Data outside volumes is lost."
+msgstr "Den Container durch einen neuen mit diesen Einstellungen ersetzen. Daten außerhalb von Volumes gehen verloren."
+
 msgid "Container name (optional)"
 msgstr "Containername (optional)"
 
@@ -1212,6 +1723,9 @@ msgstr "Umgebungsvariablen"
 msgid "Add variable"
 msgstr "Variable hinzufügen"
 
+msgid "Add label"
+msgstr "Label hinzufügen"
+
 msgid "Advanced"
 msgstr "Erweitert"
 
@@ -1229,9 +1743,6 @@ msgstr "Außer wenn gestoppt"
 
 msgid "On failure"
 msgstr "Bei Fehler"
-
-msgid "Network"
-msgstr "Netzwerk"
 
 msgid "Default"
 msgstr "Standard"
@@ -1262,6 +1773,45 @@ msgstr "Privilegiert"
 
 msgid "Give extended privileges to the container"
 msgstr "Dem Container erweiterte Rechte geben"
+
+msgid "Host name"
+msgstr "Hostname"
+
+msgid "User (name or uid[:gid])"
+msgstr "Benutzer (Name oder uid[:gid])"
+
+msgid "Health Check"
+msgstr "Zustandsprüfung"
+
+msgid "A shell command whose success means the service works. Empty: the image’s own check, if any."
+msgstr "Ein Shell-Befehl, dessen Erfolg bedeutet, dass der Dienst funktioniert. Leer: die Prüfung des Images, falls vorhanden."
+
+msgid "Command (e.g. curl -f http://localhost/)"
+msgstr "Befehl (z. B. curl -f http://localhost/)"
+
+msgid "Interval (seconds)"
+msgstr "Intervall (Sekunden)"
+
+msgid "0 means the engine default (30 s)"
+msgstr "0 bedeutet den Standard der Engine (30 s)"
+
+msgid "Security"
+msgstr "Sicherheit"
+
+msgid "Add capabilities (comma separated, e.g. NET_ADMIN)"
+msgstr "Capabilities hinzufügen (durch Kommas getrennt, z. B. NET_ADMIN)"
+
+msgid "Drop capabilities (comma separated, e.g. ALL)"
+msgstr "Capabilities entfernen (durch Kommas getrennt, z. B. ALL)"
+
+msgid "Copy as “docker run” Command"
+msgstr "Als „docker run“-Befehl kopieren"
+
+msgid "Copy as Compose File"
+msgstr "Als Compose-Datei kopieren"
+
+msgid "Export"
+msgstr "Exportieren"
 
 msgid "Run a New Container"
 msgstr "Neuen Container ausführen"
@@ -1299,6 +1849,144 @@ msgstr "Container gestartet"
 msgid "Cannot run container"
 msgstr "Container kann nicht ausgeführt werden"
 
+msgid "Critical"
+msgstr "Kritisch"
+
+msgid "High"
+msgstr "Hoch"
+
+msgid "Medium"
+msgstr "Mittel"
+
+msgid "Low"
+msgstr "Niedrig"
+
+msgid "Unknown"
+msgstr "Unbekannt"
+
+msgid "Scanned with Trivy, run in a container (its image and vulnerability database are downloaded on first use)."
+msgstr "Mit Trivy geprüft, das in einem Container läuft (Image und Schwachstellendatenbank werden bei der ersten Verwendung heruntergeladen)."
+
+msgid "Cannot scan the image"
+msgstr "Image kann nicht geprüft werden"
+
+msgid "Scanning {}"
+msgstr "{} wird geprüft"
+
+msgid "No Known Vulnerabilities"
+msgstr "Keine bekannten Schwachstellen"
+
+msgid "{n} known vulnerabilities in {os}. {note}"
+msgstr "{n} bekannte Schwachstellen in {os}. {note}"
+
+msgid "no fix yet"
+msgstr "noch keine Korrektur"
+
+msgid "fixed in {}"
+msgstr "behoben in {}"
+
+msgid "{} more not shown"
+msgstr "{} weitere nicht angezeigt"
+
+msgid "Vulnerabilities of {}"
+msgstr "Schwachstellen von {}"
+
+msgid "Export Software Bill of Materials"
+msgstr "Software-Stückliste exportieren"
+
+msgid "Cannot export the bill of materials"
+msgstr "Stückliste kann nicht exportiert werden"
+
+msgid "Listing the packages of {}"
+msgstr "Pakete von {} werden aufgelistet"
+
+msgid "Bill of materials saved"
+msgstr "Stückliste gespeichert"
+
+msgid "Secrets"
+msgstr "Secrets"
+
+msgid "Passwords and keys given to containers as files, without storing them in images. The engine never shows them again."
+msgstr "Passwörter und Schlüssel, die Containern als Dateien übergeben werden, ohne sie in Images zu speichern. Die Engine zeigt sie nie wieder an."
+
+msgid "Configs"
+msgstr "Configs"
+
+msgid "Configuration files shared with Swarm services."
+msgstr "Konfigurationsdateien, die mit Swarm-Diensten geteilt werden."
+
+msgid "Add secret"
+msgstr "Secret hinzufügen"
+
+msgid "Add config"
+msgstr "Config hinzufügen"
+
+msgid "Cannot list secrets"
+msgstr "Secrets können nicht aufgelistet werden"
+
+msgid "Cannot list configs"
+msgstr "Configs können nicht aufgelistet werden"
+
+msgid "No secrets"
+msgstr "Keine Secrets"
+
+msgid "No configs"
+msgstr "Keine Configs"
+
+msgid "Created {}"
+msgstr "Erstellt {}"
+
+msgid "Show content"
+msgstr "Inhalt anzeigen"
+
+msgid "Cannot read the config"
+msgstr "Config kann nicht gelesen werden"
+
+msgid "Containers or services using “{}” must be removed first."
+msgstr "Container oder Dienste, die „{}“ verwenden, müssen zuerst entfernt werden."
+
+msgid "Delete?"
+msgstr "Löschen?"
+
+msgid "Load From File…"
+msgstr "Aus Datei laden …"
+
+msgid "New Secret"
+msgstr "Neues Secret"
+
+msgid "New Config"
+msgstr "Neue Config"
+
+msgid "Loaded {}"
+msgstr "{} geladen"
+
+msgid "Cannot read the file"
+msgstr "Datei kann nicht gelesen werden"
+
+msgid "Cannot create"
+msgstr "Erstellen nicht möglich"
+
+msgid "Select All"
+msgstr "Alles auswählen"
+
+msgid "Delete the selected items"
+msgstr "Ausgewählte Elemente löschen"
+
+msgid "5 min"
+msgstr "5 Min."
+
+msgid "15 min"
+msgstr "15 Min."
+
+msgid "1 hour"
+msgstr "1 Stunde"
+
+msgid "avg {avg} · peak {peak}"
+msgstr "Ø {avg} · Spitze {peak}"
+
+msgid "Live"
+msgstr "Live"
+
 msgid "Memory usage"
 msgstr "Speichernutzung"
 
@@ -1323,8 +2011,28 @@ msgstr "Schreiben"
 msgid "Waiting for data…"
 msgstr "Warten auf Daten …"
 
+msgid "No history yet: samples are taken every few seconds while Baleine is open."
+msgstr "Noch kein Verlauf: Solange Baleine geöffnet ist, werden alle paar Sekunden Messwerte erfasst."
+
+msgid "Averages over the period"
+msgstr "Durchschnitte über den Zeitraum"
+
 msgid "{pids} processes · {rx} received · {tx} sent · {r} read · {wr} written"
 msgstr "{pids} Prozesse · {rx} empfangen · {tx} gesendet · {r} gelesen · {wr} geschrieben"
+
+msgid "Last sample, by CPU usage"
+msgstr "Letzter Messwert, nach CPU-Auslastung"
+
+msgid "No running containers"
+msgstr "Keine laufenden Container"
+
+msgid "Operations"
+msgstr "Vorgänge"
+
+msgid "{} operation in progress"
+msgid_plural "{} operations in progress"
+msgstr[0] "{} Vorgang läuft"
+msgstr[1] "{} Vorgänge laufen"
 
 msgid "Shell"
 msgstr "Shell"
@@ -1334,6 +2042,9 @@ msgstr "Container läuft nicht"
 
 msgid "Start the container to open a terminal in it."
 msgstr "Starten Sie den Container, um darin ein Terminal zu öffnen."
+
+msgid "Start Container"
+msgstr "Container starten"
 
 msgid "Connected — {}"
 msgstr "Verbunden — {}"
@@ -1368,11 +2079,22 @@ msgstr "Volume erstellen"
 msgid "Cannot list volumes"
 msgstr "Volumes können nicht aufgelistet werden"
 
-msgid "{n} volumes · {used} in use · {size}"
-msgstr "{n} Volumes · {used} verwendet · {size}"
+msgid "{n} volume · {used} in use · {size}"
+msgid_plural "{n} volumes · {used} in use · {size}"
+msgstr[0] "{n} Volume · {used} verwendet · {size}"
+msgstr[1] "{n} Volumes · {used} verwendet · {size}"
 
 msgid "Used by {}"
 msgstr "Verwendet von {}"
+
+msgid "Back Up…"
+msgstr "Sichern …"
+
+msgid "Restore From Backup…"
+msgstr "Aus Sicherung wiederherstellen …"
+
+msgid "Clone…"
+msgstr "Klonen …"
 
 msgid "Copy Name"
 msgstr "Name kopieren"
@@ -1398,6 +2120,27 @@ msgstr "Volume gelöscht"
 msgid "No volumes match the current filters"
 msgstr "Keine Volumes entsprechen den aktuellen Filtern"
 
+msgid "{} volume and all its data will be deleted."
+msgid_plural "{} volumes and all their data will be deleted."
+msgstr[0] "{} Volume und alle seine Daten werden gelöscht."
+msgstr[1] "{} Volumes und alle ihre Daten werden gelöscht."
+
+msgid "{} volume used by containers will be kept."
+msgid_plural "{} volumes used by containers will be kept."
+msgstr[0] "{} von Containern verwendetes Volume bleibt erhalten."
+msgstr[1] "{} von Containern verwendete Volumes bleiben erhalten."
+
+msgid "Delete Volumes?"
+msgstr "Volumes löschen?"
+
+msgid "Cannot delete some volumes"
+msgstr "Einige Volumes können nicht gelöscht werden"
+
+msgid "{} volume deleted"
+msgid_plural "{} volumes deleted"
+msgstr[0] "{} Volume gelöscht"
+msgstr[1] "{} Volumes gelöscht"
+
 msgid "New Volume"
 msgstr "Neues Volume"
 
@@ -1419,8 +2162,145 @@ msgstr "Alle Volumes, die von keinem Container verwendet werden, werden samt ihr
 msgid "Cannot remove volumes"
 msgstr "Volumes können nicht entfernt werden"
 
-msgid "{n} volumes removed, {size} reclaimed"
-msgstr "{n} Volumes entfernt, {size} freigegeben"
+msgid "{n} volume removed, {size} reclaimed"
+msgid_plural "{n} volumes removed, {size} reclaimed"
+msgstr[0] "{n} Volume entfernt, {size} freigegeben"
+msgstr[1] "{n} Volumes entfernt, {size} freigegeben"
+
+msgid "Cannot open the volume"
+msgstr "Volume kann nicht geöffnet werden"
+
+msgid "Back Up Volume"
+msgstr "Volume sichern"
+
+msgid "Cannot back up the volume"
+msgstr "Volume kann nicht gesichert werden"
+
+msgid "Backing up {}"
+msgstr "{} wird gesichert"
+
+msgid "Backup saved ({})"
+msgstr "Sicherung gespeichert ({})"
+
+msgid "Tar archives"
+msgstr "Tar-Archive"
+
+msgid "Restore Volume From Backup"
+msgstr "Volume aus Sicherung wiederherstellen"
+
+msgid "The files of the archive will be written into “{}”, replacing those with the same name. Other files are kept."
+msgstr "Die Dateien des Archivs werden nach „{}“ geschrieben und ersetzen gleichnamige. Andere Dateien bleiben erhalten."
+
+msgid "Restore Backup?"
+msgstr "Sicherung wiederherstellen?"
+
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+msgid "Cannot restore the volume"
+msgstr "Volume kann nicht wiederhergestellt werden"
+
+msgid "Restoring {}"
+msgstr "{} wird wiederhergestellt"
+
+msgid "Backup restored"
+msgstr "Sicherung wiederhergestellt"
+
+msgid "Clone Volume"
+msgstr "Volume klonen"
+
+msgid "Name of the new volume, which gets a copy of the files of “{}”."
+msgstr "Name des neuen Volumes, das eine Kopie der Dateien von „{}“ erhält."
+
+msgid "Clone"
+msgstr "Klonen"
+
+msgid "Cannot clone the volume"
+msgstr "Volume kann nicht geklont werden"
+
+msgid "Cloning {}"
+msgstr "{} wird geklont"
+
+msgid "Volume cloned"
+msgstr "Volume geklont"
+
+msgid "_Back"
+msgstr "_Zurück"
+
+msgid "_Next"
+msgstr "_Weiter"
+
+msgid "Welcome to Baleine"
+msgstr "Willkommen bei Baleine"
+
+msgid "_Get Started"
+msgstr "_Los geht’s"
+
+msgid "Run and watch containers, manage images, volumes and networks, and follow Compose projects and pods, with Docker or Podman."
+msgstr "Container starten und überwachen, Images, Volumes und Netzwerke verwalten und Compose-Projekte und Pods verfolgen, mit Docker oder Podman."
+
+msgid "Connection Settings"
+msgstr "Verbindungseinstellungen"
+
+msgid "Connected to {}"
+msgstr "Verbunden mit {}"
+
+msgid "Baleine found this engine by itself. You can pick another one, local or remote over SSH or TLS, in the settings."
+msgstr "Baleine hat diese Engine selbst gefunden. In den Einstellungen können Sie eine andere wählen, lokal oder entfernt über SSH oder TLS."
+
+msgid "No Engine Found"
+msgstr "Keine Engine gefunden"
+
+msgid "Baleine needs Docker or Podman. Install one of them, or start it, and Baleine connects by itself. A remote engine can be set in the settings."
+msgstr "Baleine benötigt Docker oder Podman. Installieren oder starten Sie eines davon, und Baleine verbindet sich selbst. Eine entfernte Engine lässt sich in den Einstellungen festlegen."
+
+msgid "Good to Know"
+msgstr "Gut zu wissen"
+
+msgid "Find any container, image or command"
+msgstr "Beliebigen Container, Image oder Befehl finden"
+
+msgid "Run a new container"
+msgstr "Neuen Container starten"
+
+msgid "Open the user guide"
+msgstr "Benutzerhandbuch öffnen"
+
+msgid "Show all keyboard shortcuts"
+msgstr "Alle Tastenkürzel anzeigen"
+
+msgid "When a container fails or a long task ends in the background"
+msgstr "Wenn ein Container fehlschlägt oder eine lange Aufgabe im Hintergrund endet"
+
+msgid "Check for Image Updates"
+msgstr "Nach Image-Aktualisierungen suchen"
+
+msgid "Ask the registries whether newer images exist"
+msgstr "Die Registrys fragen, ob neuere Images existieren"
+
+msgid "Running"
+msgstr "Läuft"
+
+msgid "Restarting"
+msgstr "Startet neu"
+
+msgid "Unhealthy"
+msgstr "Fehlerhaft"
+
+msgid "Dead"
+msgstr "Tot"
+
+msgid "Stopped"
+msgstr "Gestoppt"
+
+msgid "_Clear Filters"
+msgstr "Filter _zurücksetzen"
+
+msgid "Sort By"
+msgstr "Sortieren nach"
+
+msgid "Sort"
+msgstr "Sortieren"
 
 msgid "Connecting…"
 msgstr "Wird verbunden …"
@@ -1428,17 +2308,14 @@ msgstr "Wird verbunden …"
 msgid "Start Engine"
 msgstr "Engine starten"
 
-msgid "Pull Image…"
-msgstr "Image herunterladen …"
-
-msgid "Run Container…"
-msgstr "Container ausführen …"
-
 msgid "_Preferences"
 msgstr "_Einstellungen"
 
 msgid "_Keyboard Shortcuts"
 msgstr "_Tastenkürzel"
+
+msgid "_Help"
+msgstr "_Hilfe"
 
 msgid "_About Baleine"
 msgstr "_Info zu Baleine"
@@ -1454,9 +2331,6 @@ msgstr "Baleine konnte Docker oder Podman nicht erreichen."
 
 msgid "Retry"
 msgstr "Erneut versuchen"
-
-msgid "Connection Settings"
-msgstr "Verbindungseinstellungen"
 
 msgid "Allow Access"
 msgstr "Zugriff erlauben"
@@ -1533,6 +2407,9 @@ msgstr "Container fehlerhaft"
 msgid "{} failed its health check"
 msgstr "{} hat die Zustandsprüfung nicht bestanden"
 
+msgid "Show Logs"
+msgstr "Protokolle anzeigen"
+
 msgid "Starting engine…"
 msgstr "Engine wird gestartet …"
 
@@ -1547,6 +2424,12 @@ msgstr "Vom Benutzer gestoppt"
 
 msgid "Cannot stop the engine"
 msgstr "Engine kann nicht gestoppt werden"
+
+msgid "Switch Engine"
+msgstr "Engine wechseln"
+
+msgid "Connection Settings…"
+msgstr "Verbindungseinstellungen …"
 
 msgid "Container Manager"
 msgstr "Container-Verwaltung"
@@ -1601,6 +2484,18 @@ msgstr "Informationen zur Container-Engine und Speicherplatz"
 
 msgid "First release."
 msgstr "Erste Veröffentlichung."
+
+msgid "Manage containers, alone or by Compose project"
+msgstr "Container verwalten, einzeln oder nach Compose-Projekt"
+
+msgid "Logs, terminal, file browser and resource charts for each container"
+msgstr "Protokolle, Terminal, Dateibrowser und Ressourcendiagramme für jeden Container"
+
+msgid "Pull, push, build, save and load images, and search Docker Hub"
+msgstr "Images herunterladen, hochladen, bauen, speichern und laden und Docker Hub durchsuchen"
+
+msgid "Docker contexts, rootless Docker and Podman"
+msgstr "Docker-Kontexte, rootless Docker und Podman"
 
 msgid "{} minute ago"
 msgstr "vor {} Minute"

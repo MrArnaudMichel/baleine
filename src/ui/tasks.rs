@@ -3,7 +3,7 @@
 //! tasks, opening a popover with the progress of each and a Cancel button.
 
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use std::cell::{Cell, RefCell};
 use std::rc::{Rc, Weak};
 
@@ -57,7 +57,7 @@ impl TaskList {
         let n = self.running.get();
         self.button.set_visible(n > 0);
         self.count.set_text(&n.to_string());
-        let tip = gettext("{} operations in progress").replace("{}", &n.to_string());
+        let tip = ngettext("{} operation in progress", "{} operations in progress", n as u32).replace("{}", &n.to_string());
         self.button.set_tooltip_text(Some(&tip));
         self.button
             .update_property(&[gtk::accessible::Property::Label(&tip)]);

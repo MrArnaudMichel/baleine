@@ -9,7 +9,7 @@ use crate::api::{self, Container, ContainerAction};
 use crate::format;
 use adw::prelude::*;
 use bollard::models::ContainerInspectResponse;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::glib;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -765,7 +765,7 @@ impl ContainerDetails {
                 .build();
             let exp = adw::ExpanderRow::builder()
                 .use_markup(false)
-                .title(gettext("{} variables").replace("{}", &env.len().to_string()))
+                .title(ngettext("{} variable", "{} variables", env.len() as u32).replace("{}", &env.len().to_string()))
                 .build();
             for e in env {
                 let (k, v) = e.split_once('=').unwrap_or((&e, ""));
@@ -783,7 +783,7 @@ impl ContainerDetails {
                 .build();
             let exp = adw::ExpanderRow::builder()
                 .use_markup(false)
-                .title(gettext("{} labels").replace("{}", &labels.len().to_string()))
+                .title(ngettext("{} label", "{} labels", labels.len() as u32).replace("{}", &labels.len().to_string()))
                 .build();
             let mut l: Vec<_> = labels.into_iter().collect();
             l.sort();

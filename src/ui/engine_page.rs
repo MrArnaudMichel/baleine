@@ -4,7 +4,7 @@
 use super::{Ctx, widgets};
 use crate::{api, engine, format};
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::glib;
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -335,7 +335,7 @@ impl EnginePage {
         for (icon, title, (count, size, rec), cleaner) in entries {
             let r = widgets::plain_row(
                 &gettext(title),
-                &gettext("{count} items · {size} · {rec} reclaimable")
+                &ngettext("{count} item · {size} · {rec} reclaimable", "{count} items · {size} · {rec} reclaimable", count as u32)
                     .replace("{count}", &count.to_string())
                     .replace("{size}", &format::bytes(size))
                     .replace("{rec}", &format::bytes(rec)),

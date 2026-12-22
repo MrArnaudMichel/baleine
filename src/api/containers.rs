@@ -111,7 +111,7 @@ pub(super) fn to_container(c: ContainerSummary) -> Container {
         command: c.command.unwrap_or_default(),
         created: c.created.unwrap_or(0),
         state: enum_str(&c.state),
-        status: c.status.unwrap_or_default(),
+        status: clean_status(&c.status.unwrap_or_default()),
         health,
         ports,
         project,
@@ -301,4 +301,29 @@ pub fn stream_logs(
         }
         let _ = tx.send(OutputChunk::End).await;
     })
+}
+
+/// Podman reports containers that never ran, or whose time it lost, as
+/// "Exited (0) 292 years ago" (the zero time of Go): drop the age then.
+fn clean_status(status: &str) -> String {
+    if let Some(i) = status.rfind(" years ago") {
+        let head = &status[..i];
+        let n_start = head.rfind(' ').map(|j| j + 1).unwrap_or(0);
+        if head[n_start..].parse::<u32>().is_ok_and(|n| n >= 100) {
+            return head[..n_start].trim_end().to_string();
+        }
+    }
+    status.to_string()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::clean_status;
+
+    #[test]
+    fn status_without_bogus_age() {
+        assert_eq!(clean_status("Exited (0) 292 years ago"), "Exited (0)");
+        assert_eq!(clean_status("Exited (1) 3 years ago"), "Exited (1) 3 years ago");
+        assert_eq!(clean_status("Up 5 minutes"), "Up 5 minutes");
+    }
 }

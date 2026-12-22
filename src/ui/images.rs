@@ -583,7 +583,7 @@ impl ImagesPage {
                 api::prune_images(all),
                 move |(n, space)| {
                     c2.toast(
-                        &gettext("{n} images removed, {size} reclaimed")
+                        &ngettext("{n} image removed, {size} reclaimed", "{n} images removed, {size} reclaimed", n as u32)
                             .replace("{n}", &n.to_string())
                             .replace("{size}", &format::bytes(space)),
                     );
