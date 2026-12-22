@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Project xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"
+         xmlns:rdfs="http://www.w3.org/2000/01/rdf-schema#"
+         xmlns:foaf="http://xmlns.com/foaf/0.1/"
+         xmlns:gnome="http://api.gnome.org/doap-extensions#"
+         xmlns="http://usefulinc.com/ns/doap#">
+
+  <name xml:lang="en">Baleine</name>
+  <shortdesc xml:lang="en">Manage Docker and Podman containers</shortdesc>
+  <description xml:lang="en">
+    Baleine is a native GNOME application for managing the containers, images,
+    volumes and networks of a Docker or Podman engine, local or remote.
+  </description>
+
+  <homepage rdf:resource="https://arnaudmichel.fr/projects/baleine"/>
+  <bug-database rdf:resource="https://github.com/MrArnaudMichel/baleine/issues"/>
+  <license rdf:resource="http://usefulinc.com/doap/licenses/gpl"/>
+  <programming-language>Rust</programming-language>
+  <platform>GTK 4</platform>
+  <platform>Libadwaita</platform>
+
+  <repository>
+    <GitRepository>
+      <browse rdf:resource="https://github.com/MrArnaudMichel/baleine"/>
+      <location rdf:resource="https://github.com/MrArnaudMichel/baleine.git"/>
+    </GitRepository>
+  </repository>
+
+  <maintainer>
+    <foaf:Person>
+      <foaf:name>Arnaud Michel</foaf:name>
+      <foaf:account>
+        <foaf:OnlineAccount>
+          <foaf:accountServiceHomepage rdf:resource="https://github.com"/>
+          <foaf:accountName>MrArnaudMichel</foaf:accountName>
+        </foaf:OnlineAccount>
+      </foaf:account>
+    </foaf:Person>
+  </maintainer>
+</Project>

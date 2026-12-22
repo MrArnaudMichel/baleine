@@ -14,6 +14,50 @@ To release, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, add the matching
 
 ## [Unreleased]
 
+### Added
+
+- Compose projects: up, down, pull, recreate and restart them, with the merged
+  logs of all their services.
+- Podman pods: list them with their containers; start, stop, restart or
+  delete them.
+- Remote engines over TLS and SSH, and logins to registries, kept in the
+  keyring.
+- Edit and recreate a container, or export it as a `docker run` command or a
+  Compose file. The run dialog gains host name, user, working directory,
+  health check, capabilities and labels.
+- Images that have a newer version in their registry are flagged and can be
+  updated in one click.
+- Files: upload folders and dropped files, download folders, edit text files
+  in place.
+- Volumes: browse, back up, restore and clone them.
+- Logs: filter by pattern (plain or regular expression) and by level.
+- An hour of resource usage history, per container and for all containers.
+- Vulnerability scans with Trivy and software bills of materials (CycloneDX,
+  SPDX).
+- Secrets and Swarm configs.
+- Select and delete several images, volumes or networks at once.
+- Search everything with `Ctrl+K`, a user guide on `F1`, and more shortcuts.
+- A welcome dialog on first launch.
+- Notifications offer Show Logs and Restart; long tasks that end in the
+  background send one too.
+- Copy buttons for IDs, digests, IP addresses and port addresses.
+
+### Changed
+
+- Preferences are stored in GSettings.
+- Long operations are listed in one place and can be cancelled.
+- The container and image lists can be sorted, and are rebuilt only when they
+  change.
+- The window fits phones (360 px wide).
+- Empty lists and errors offer a way out: clear the filters, try again or
+  start the container.
+- Icon-only buttons and status dots are named for screen readers.
+- Counts use the plural rules of each language.
+
+### Fixed
+
+- Podman containers that never ran no longer show “292 years ago”.
+
 ## [0.1.0] - 2026-12-16
 
 First release.

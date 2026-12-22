@@ -17,23 +17,27 @@ Docker, or Podman) through its API. No `docker` binary is needed.
 ## Features
 
 **Containers**
-- List, search and filter running containers; Compose projects are grouped and can be
-  started, stopped, restarted or deleted as a whole.
+- List, search, sort and filter containers. Compose projects are grouped: bring them up or
+  down, pull, recreate, restart, and follow the merged logs of their services. Podman pods
+  are shown with their containers.
 - Start, stop, pause, restart, kill and delete, one at a time or in bulk.
-- Run an image with a name, ports, volumes, environment, command, restart policy, network,
-  CPU and memory limits, `--rm`, `-it` or privileged mode.
-- Rename a container, or turn it into an image (`commit`). Published ports open in the
-  browser with one click.
+- Run an image with a name, ports, volumes, environment, labels, command, restart policy,
+  network, host name, user, working directory, health check, capabilities, CPU and memory
+  limits, `--rm`, `-it` or privileged mode.
+- Edit and recreate a container, export it as a `docker run` command or a Compose file,
+  rename it, or turn it into an image (`commit`). Published ports open in the browser with
+  one click.
 
 **Container details**
-- **Logs**: live, with ANSI colors, search and highlighting, timestamps, line wrapping, copy
-  and export.
+- **Logs**: live, with ANSI colors, search (plain or regular expression), level filters,
+  timestamps, line wrapping, copy and export.
 - **Inspect**: a structured view (general, ports, mounts, networks, environment, labels), the
   raw JSON and the running processes.
 - **Exec**: a real terminal (VTE) over the exec API, with resizing and a choice of shell.
-- **Files**: browse, preview, save and upload files, create folders, delete.
-- **Stats**: live CPU, memory, network and disk charts. CPU and memory usage is also summed
-  up in the sidebar.
+- **Files**: browse, preview, edit, download and upload files and folders (drag and drop
+  works), create folders, delete.
+- **Stats**: CPU, memory, network and disk charts, live or over the last hour. An overview
+  (`Ctrl+Shift+U`) sums up all containers.
 
 **Images, builds and registries**
 - List images with size and filters (in use, unused, dangling); inspect them and their layers.
@@ -42,17 +46,26 @@ Docker, or Podman) through its API. No `docker` binary is needed.
 - Build from a folder (Dockerfile, tag, build arguments, no cache, pull), with `.dockerignore`
   support, a live log, a persistent history, rebuilds and build cache cleanup.
 - Search Docker Hub (official badge, stars), then pull a tag or run it directly.
+- Images with a newer version in their registry are flagged and updated in one click.
+- Scan an image for vulnerabilities with Trivy, run in a container, and export its software
+  bill of materials (CycloneDX or SPDX).
+- Log in to registries; the logins are kept in the keyring.
 
 **Volumes, networks and engine**
-- Volumes with their size and users: create, delete, prune.
+- Volumes with their size and users: create, browse, back up, restore, clone, delete, prune.
 - Networks (bridge, macvlan, ipvlan, subnet, gateway, internal): create them and connect or
   disconnect containers.
 - Engine information, start and stop, reconnect, disk usage by category, clean-up and purge.
-- Switch between `docker context` contexts.
+- Switch between `docker context` contexts, or connect to a remote engine over TLS or SSH.
+- Secrets and Swarm configs.
+- Select and delete several images, volumes or networks at once.
 
 **Everyday use**
-- Notifications when a container crashes, runs out of memory or fails its healthcheck, while
-  the window is in the background.
+- Notifications when a container crashes, runs out of memory or fails its healthcheck, or
+  when a long task ends, while the window is in the background. They lead to the logs or
+  restart the container.
+- Search everything with `Ctrl+K`; a [user guide](docs/user-guide.md) opens with `F1`.
+- A welcome dialog on first launch, and a layout that fits phones.
 - Preferences for the theme, confirmations, notifications, logs, the connection (automatic,
   context or address) and the engine commands.
 - Keyboard shortcuts (`Ctrl+?`).
@@ -104,6 +117,10 @@ for the terminal.
 | `--share=network` | Remote engines (`tcp://`), Docker Hub and registries |
 | `--talk-name=org.freedesktop.Flatpak` | Start and stop the engine on the host (`flatpak-spawn --host`) |
 
+Vulnerability scans run Trivy in a container that receives the engine socket, as Trivy
+needs it to read the image. Registry logins go to the keyring through the Secret portal,
+which needs no permission.
+
 ## Troubleshooting
 
 **"Permission Needed", or `Permission denied (os error 13)` on `/var/run/docker.sock`**
@@ -145,17 +162,19 @@ src/
 ├── runtime.rs        bridge between Tokio and the GLib main loop
 ├── engine.rs         socket discovery, contexts, connection, host commands
 ├── api/              engine operations (bollard), turned into simple models for the UI:
-│                     containers, stats, exec, files, images, run, volumes, networks, build, system
-├── config.rs         persistent JSON preferences
+│                     containers, stats, exec, files, images, run, volumes, networks, build,
+│                     system, compose, pods, registry, scan, secrets
+├── config.rs         preferences in GSettings (JSON file when the schema is missing)
 ├── format.rs         sizes, relative dates, ANSI parser
 ├── debug.rs          scripted screenshots
 └── ui/
-    ├── window.rs           sidebar, engine state, events, notifications
-    ├── containers.rs       list, Compose, multiple selection
-    ├── container_details.rs + logs.rs, terminal.rs, files.rs, stats.rs
-    ├── images.rs, image_details.rs, run_dialog.rs, dialogs.rs
-    ├── volumes.rs, networks.rs, builds.rs, hub.rs, engine_page.rs
-    └── preferences.rs, widgets.rs, mod.rs (shared Ctx)
+    ├── window.rs           sidebar, engine state, events, notifications, breakpoints
+    ├── containers.rs       list, Compose projects and pods, multiple selection
+    ├── container_details.rs + logs.rs, terminal.rs, files.rs, stats.rs, history.rs
+    ├── images.rs, image_details.rs, run_dialog.rs, scan.rs, dialogs.rs
+    ├── volumes.rs, networks.rs, builds.rs, hub.rs, compose.rs, engine_page.rs, secrets.rs
+    ├── palette.rs (Ctrl+K), selection.rs, tasks.rs, welcome.rs, registries.rs
+    └── preferences.rs, widgets.rs, mod.rs (shared Ctx, layout level)
 ```
 
 Engine calls run on a dedicated Tokio runtime. Their results come back to the GTK thread
@@ -168,7 +187,9 @@ the interface stays in sync with changes made from the command line.
 
 English is the source language; the translations are French (`fr`), Spanish (`es`), German
 (`de`) and Simplified Chinese (`zh_CN`). They are written in `build-aux/translations/<lang>.py`,
-as a dictionary from English strings to translations plus the `Plural-Forms` rule. Then run:
+as a dictionary from English strings to translations plus the `Plural-Forms` rule. Strings
+from `ngettext()` are keyed by their singular and take a list with one form per plural form
+of the language. Then run:
 
 ```sh
 python3 build-aux/update-po.py
@@ -201,13 +222,18 @@ GDK_BACKEND=broadway BROADWAY_DISPLAY=:5 BALEINE_SHOT_DIR=/tmp/shots \
 BALEINE_SHOTS="wait:2000;shot:containers;section:1;wait:1500;shot:images;quit" cargo run
 ```
 
-Commands: `wait:<ms>`, `section:<n>`, `action:<name>`, `row[:title]`, `tab:<name>`,
-`type:<text>`, `back`, `size:<w>x<h>`, `shot:<name>`, `quit`.
+Commands: `wait:<ms>`, `section:<n>`, `action:<name>`, `actionv:<name>=<value>`,
+`row[:title]`, `rowaction:<row title>|<action>`, `expand:<title>`, `click:<label or tooltip>`,
+`tab:<name>`, `type:<text>`, `scroll:<px>`, `back`, `size:<w>x<h>`, `dialog`,
+`measure:<px>` (widgets wider than that), `shot:<name>`, `quit`.
 
 ## Links
 
 - Project page: <https://arnaudmichel.fr/projects/baleine>
 - Code and issues: <https://github.com/MrArnaudMichel/baleine>
+- User guide: [docs/user-guide.md](docs/user-guide.md)
+- Contributing: [CONTRIBUTING.md](CONTRIBUTING.md). Baleine follows the
+  [GNOME Code of Conduct](https://conduct.gnome.org/), see [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - Application ID: `fr.arnaudmichel.baleine`
 
 ## License
