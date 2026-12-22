@@ -101,6 +101,7 @@ dependencies = [
  "gtk4",
  "libadwaita",
  "oo7",
+ "regex",
  "serde",
  "serde_json",
  "tar",

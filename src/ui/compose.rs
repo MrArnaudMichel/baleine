@@ -18,6 +18,8 @@ pub struct ComposePage {
     output: gtk::TextView,
     busy: Cell<bool>,
     buttons: RefCell<Vec<gtk::Widget>>,
+    /// (id, service) of the project's containers.
+    members: RefCell<Vec<(String, String)>>,
 }
 
 /// Ask for a compose file and open its project.
@@ -87,6 +89,10 @@ impl ComposePage {
         menu.append_section(None, &s3);
         let more = widgets::menu_button(&menu, &gettext("More actions"));
         header.pack_end(&more);
+        let logs =
+            widgets::icon_button("text-x-generic-symbolic", &gettext("Logs of all services"));
+        logs.set_action_name(Some("compose.logs"));
+        header.pack_end(&logs);
 
         // Services
         let services = widgets::boxed_list();
@@ -129,6 +135,7 @@ impl ComposePage {
             services,
             output,
             busy: Cell::new(false),
+            members: RefCell::new(Vec::new()),
             buttons: RefCell::new(vec![
                 up.clone().upcast(),
                 down.clone().upcast(),
@@ -149,6 +156,12 @@ impl ComposePage {
             }
         });
         let group = gio::SimpleActionGroup::new();
+        let w = Rc::downgrade(&this);
+        widgets::add_action(&group, "logs", move || {
+            if let Some(w) = w.upgrade() {
+                w.show_logs();
+            }
+        });
         for (name, args, title) in [
             ("pull", &["pull"][..], gettext("Pulling {}")),
             (
@@ -239,6 +252,15 @@ impl ComposePage {
                     .filter(|c| c.project.as_deref() == Some(name.as_str()))
                     .collect();
                 members.sort_by(|a, b| a.service.cmp(&b.service));
+                *w.members.borrow_mut() = members
+                    .iter()
+                    .map(|c| {
+                        (
+                            c.id.clone(),
+                            c.service.clone().unwrap_or_else(|| c.name.clone()),
+                        )
+                    })
+                    .collect();
                 if members.is_empty() {
                     w.services.append(&widgets::placeholder_row(&gettext(
                         "No containers: start the project with Up",
@@ -260,6 +282,30 @@ impl ComposePage {
                 }
             },
         );
+    }
+
+    /// The logs of all the services, merged.
+    fn show_logs(self: &Rc<Self>) {
+        let members = self.members.borrow().clone();
+        if members.is_empty() {
+            self.ctx
+                .toast(&gettext("No containers: start the project with Up"));
+            return;
+        }
+        let view = super::logs::LogsView::multi(self.ctx.clone(), members, &self.project.name);
+        view.start();
+        let header = adw::HeaderBar::new();
+        let toolbar = adw::ToolbarView::new();
+        toolbar.add_top_bar(&header);
+        toolbar.set_content(Some(&view.widget));
+        let dialog = adw::Dialog::builder()
+            .title(gettext("Logs of {}").replace("{}", &self.project.name))
+            .content_width(1000)
+            .content_height(700)
+            .child(&toolbar)
+            .build();
+        dialog.connect_closed(move |_| view.stop());
+        dialog.present(Some(&self.ctx.window));
     }
 
     /// Run `compose <args>`, show its output, and list it as an operation.
