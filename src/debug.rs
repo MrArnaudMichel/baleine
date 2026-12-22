@@ -20,6 +20,12 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
         return;
     };
     let dir = std::env::var("BALEINE_SHOT_DIR").unwrap_or_else(|_| ".".into());
+    // Without a browser attached, Broadway's frame clock does not advance, so
+    // animations never end: dialogs would stay invisible, at the start of
+    // their opening transition. Show every state change at once instead.
+    if let Some(settings) = gtk::Settings::default() {
+        settings.set_gtk_enable_animations(false);
+    }
     let cmds: Vec<String> = script
         .split(';')
         .map(|s| s.trim().to_string())
