@@ -152,7 +152,11 @@ impl ContainerDetails {
         // Narrow windows: move the switcher to the bottom.
         let bottom = adw::ViewSwitcherBar::builder().stack(&stack).build();
         toolbar.add_bottom_bar(&bottom);
-        let bp = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 720sp").unwrap());
+        let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            720.0,
+            adw::LengthUnit::Sp,
+        ));
         bp.add_setter(&switcher, "visible", Some(&false.to_value()));
         bp.add_setter(&bottom, "reveal", Some(&true.to_value()));
         bp.add_setter(&image_button, "visible", Some(&false.to_value()));

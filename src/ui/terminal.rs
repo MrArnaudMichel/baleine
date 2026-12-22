@@ -270,11 +270,15 @@ impl Backend {
 fn apply_colors(term: &vte4::Terminal) {
     use vte4::prelude::*;
     let dark = adw::StyleManager::default().is_dark();
-    let fg = gtk::gdk::RGBA::parse(if dark { "#ffffff" } else { "#1e1e1e" }).unwrap();
+    let fg = if dark {
+        gtk::gdk::RGBA::WHITE
+    } else {
+        gtk::gdk::RGBA::new(0.118, 0.118, 0.118, 1.0)
+    };
     let bg = gtk::gdk::RGBA::new(0.0, 0.0, 0.0, 0.0);
     let palette: Vec<gtk::gdk::RGBA> = super::logs::PALETTE
         .iter()
-        .map(|c| gtk::gdk::RGBA::parse(*c).unwrap())
+        .map(|c| gtk::gdk::RGBA::parse(*c).unwrap_or(gtk::gdk::RGBA::BLACK))
         .collect();
     let refs: Vec<&gtk::gdk::RGBA> = palette.iter().collect();
     term.set_colors(Some(&fg), Some(&bg), &refs);

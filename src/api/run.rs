@@ -56,9 +56,8 @@ pub async fn run_container(opts: RunOptions) -> Result<String> {
         };
         bindings
             .entry(key)
-            .or_insert_with(|| Some(Vec::new()))
-            .as_mut()
-            .unwrap()
+            .or_insert(None)
+            .get_or_insert_with(Vec::new)
             .push(b);
     }
     let binds: Vec<String> = opts

@@ -12,13 +12,13 @@ static CLIENT: RwLock<Option<Docker>> = RwLock::new(None);
 pub fn docker() -> Result<Docker> {
     CLIENT
         .read()
-        .unwrap()
+        .unwrap_or_else(|e| e.into_inner())
         .clone()
         .ok_or_else(|| anyhow!("The container engine is not connected"))
 }
 
 pub fn disconnect() {
-    *CLIENT.write().unwrap() = None;
+    *CLIENT.write().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[derive(Debug, Clone, Default)]
@@ -362,7 +362,7 @@ pub async fn connect(req: ConnectionRequest) -> Result<EngineInfo> {
     for host in hosts {
         match try_host(&host).await {
             Ok((docker, info)) => {
-                *CLIENT.write().unwrap() = Some(docker);
+                *CLIENT.write().unwrap_or_else(|e| e.into_inner()) = Some(docker);
                 return Ok(info);
             }
             Err(e) => {

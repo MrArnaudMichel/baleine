@@ -55,7 +55,7 @@ impl Section {
     }
 
     fn index(self) -> usize {
-        Section::ALL.iter().position(|s| *s == self).unwrap()
+        Section::ALL.iter().position(|s| *s == self).unwrap_or(0)
     }
 }
 
@@ -335,7 +335,11 @@ impl Window {
         toasts.set_child(Some(&split));
         window.set_content(Some(&toasts));
 
-        let bp = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 640sp").unwrap());
+        let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+            adw::BreakpointConditionLengthType::MaxWidth,
+            640.0,
+            adw::LengthUnit::Sp,
+        ));
         bp.add_setter(&split, "collapsed", Some(&true.to_value()));
         window.add_breakpoint(bp);
 
@@ -693,7 +697,9 @@ impl Window {
             )));
             let this = self.clone();
             glib::spawn_future_local(async move {
-                let available = crate::runtime::run(engine::podman_available()).await;
+                let available = crate::runtime::run(async { Ok(engine::podman_available().await) })
+                    .await
+                    .unwrap_or(false);
                 this.podman_btn.set_visible(available);
             });
         } else {

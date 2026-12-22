@@ -58,8 +58,9 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                                     && (arg.is_empty() || r.title() == arg)
                             })
                             .unwrap_or(false)
-                    }) {
-                        ActionRowExt::activate(&row.downcast::<adw::ActionRow>().unwrap());
+                    }) && let Ok(row) = row.downcast::<adw::ActionRow>()
+                    {
+                        ActionRowExt::activate(&row);
                     }
                 }
                 "tab" => {
@@ -67,11 +68,9 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         w.downcast_ref::<adw::ViewStack>()
                             .map(|s| s.is_mapped())
                             .unwrap_or(false)
-                    }) {
-                        stack
-                            .downcast::<adw::ViewStack>()
-                            .unwrap()
-                            .set_visible_child_name(arg);
+                    }) && let Ok(stack) = stack.downcast::<adw::ViewStack>()
+                    {
+                        stack.set_visible_child_name(arg);
                     }
                 }
                 "back" => {
@@ -81,8 +80,9 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         w.downcast_ref::<adw::NavigationView>()
                             .map(|n| n.is_mapped())
                             .unwrap_or(false)
-                    }) {
-                        nav.downcast::<adw::NavigationView>().unwrap().pop();
+                    }) && let Ok(nav) = nav.downcast::<adw::NavigationView>()
+                    {
+                        nav.pop();
                     }
                 }
                 "size" => {
@@ -96,8 +96,9 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         w.downcast_ref::<gtk::SearchEntry>()
                             .map(|s| s.is_mapped())
                             .unwrap_or(false)
-                    }) {
-                        e.downcast::<gtk::SearchEntry>().unwrap().set_text(arg);
+                    }) && let Ok(e) = e.downcast::<gtk::SearchEntry>()
+                    {
+                        e.set_text(arg);
                     }
                 }
                 "dialog" => eprintln!(
