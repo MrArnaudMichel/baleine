@@ -711,7 +711,7 @@ pub async fn upload_file(id: String, dir: String, name: String, data: Vec<u8>) -
     let mut header = tar::Header::new_gnu();
     header.set_size(data.len() as u64);
     header.set_mode(0o644);
-    header.set_mtime(chrono::Utc::now().timestamp().max(0) as u64);
+    header.set_mtime(crate::format::now().max(0) as u64);
     header.set_cksum();
     builder.append_data(&mut header, &name, data.as_slice())?;
     let tar = builder.into_inner()?;

@@ -417,13 +417,7 @@ impl EnginePage {
                 } else {
                     ev.name.clone()
                 };
-                let time = chrono::DateTime::from_timestamp(ev.time, 0)
-                    .map(|d| {
-                        d.with_timezone(&chrono::Local)
-                            .format("%H:%M:%S")
-                            .to_string()
-                    })
-                    .unwrap_or_default();
+                let time = format::local_time(ev.time, "%H:%M:%S");
                 let row = widgets::plain_row(
                     &format!("{} {}", ev.kind, ev.action),
                     &format!("{time}  ·  {name}"),

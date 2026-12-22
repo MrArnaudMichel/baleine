@@ -1,0 +1,20 @@
+# Weekly dependency updates, as pull requests to dev. After a Cargo update,
+# regenerate build-aux/cargo-sources.json in the same pull request:
+#   python3 build-aux/generate-cargo-sources.py Cargo.lock build-aux/cargo-sources.json
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      gtk-rs:
+        patterns: ["gtk4", "libadwaita", "vte4", "glib*", "gio", "gdk4", "glib-build-tools"]
+      minor-and-patch:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly

@@ -31,7 +31,11 @@ fn locale_dir() -> std::path::PathBuf {
 
 fn main() -> gtk::glib::ExitCode {
     use gettextrs::*;
-    setlocale(LocaleCategory::LcAll, "");
+    // SAFETY: first statement of main, before GTK, GLib or the Tokio runtime
+    // start any thread, so nothing reads the environment concurrently.
+    unsafe {
+        setlocale(LocaleCategory::LcAll, "");
+    }
     let _ = bindtextdomain(GETTEXT_PACKAGE, locale_dir());
     let _ = bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
     let _ = textdomain(GETTEXT_PACKAGE);

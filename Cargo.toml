@@ -22,11 +22,10 @@ futures-util = "0.3"
 async-channel = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 tar = "0.4"
 anyhow = "1"
 bytes = "1"
-gettext-rs = { version = "0.7", features = ["gettext-system"] }
+gettext-rs = { version = "0.8", features = ["gettext-system"] }
 
 [build-dependencies]
 glib-build-tools = "0.22"

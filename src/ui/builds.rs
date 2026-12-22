@@ -351,7 +351,7 @@ impl BuildsPage {
         self.ctx.push(&page);
 
         let started = std::time::Instant::now();
-        let ts = chrono::Utc::now().timestamp();
+        let ts = crate::format::now();
         let rx = api::build_image(
             PathBuf::from(&context),
             dockerfile.clone(),
