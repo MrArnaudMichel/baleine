@@ -131,7 +131,7 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                             && (w.tooltip_text().is_some_and(|t| t == arg)
                                 || w.downcast_ref::<gtk::Button>()
                                     .and_then(|b| b.label())
-                                    .is_some_and(|l| l == arg))
+                                    .is_some_and(|l| l.replace('_', "") == arg))
                     }) {
                         Some(b) => {
                             if let Some(t) = b.downcast_ref::<gtk::ToggleButton>() {

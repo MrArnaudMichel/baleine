@@ -26,6 +26,7 @@ pub mod stats;
 pub mod tasks;
 pub mod terminal;
 pub mod volumes;
+pub mod welcome;
 pub mod widgets;
 pub mod window;
 

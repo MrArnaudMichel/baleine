@@ -50,6 +50,15 @@ pub fn run() -> glib::ExitCode {
         }
         let win = Window::new(app);
         win.window.present();
+        // Screenshot runs drive the window themselves: no welcome dialog.
+        if std::env::var_os("BALEINE_SHOTS").is_none() {
+            let ctx = win.ctx();
+            // Once the first connection attempt had time to settle, so the
+            // engine page can tell what was found.
+            glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || {
+                crate::ui::welcome::maybe_open(&ctx)
+            });
+        }
         crate::debug::maybe_run(&win.window);
         WINDOW.with(|w| *w.borrow_mut() = Some(win));
     });
@@ -132,6 +141,13 @@ fn setup_actions(app: &adw::Application) {
         }
     });
     app.add_action(&restart);
+    let welcome = gio::SimpleAction::new("welcome", None);
+    welcome.connect_activate(|_, _| {
+        if let Some(ctx) = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx())) {
+            crate::ui::welcome::open(&ctx);
+        }
+    });
+    app.add_action(&welcome);
     let present = gio::SimpleAction::new("present", None);
     present.connect_activate(|_, _| {
         if let Some(ctx) = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx())) {
