@@ -1,0 +1,55 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open the Containers page
+        2. ...
+  - type: input
+    id: version
+    attributes:
+      label: Baleine version
+      description: Shown in the About dialog.
+      placeholder: "0.1.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Installed from
+      options:
+        - Flathub
+        - Flatpak built from source
+        - Built from source (cargo)
+    validations:
+      required: true
+  - type: input
+    id: engine
+    attributes:
+      label: Engine and version
+      description: Shown on the Engine page.
+      placeholder: "Podman 6.2 (rootless)"
+    validations:
+      required: true
+  - type: input
+    id: distro
+    attributes:
+      label: Distribution
+      placeholder: "Fedora 45"
+  - type: textarea
+    id: logs
+    attributes:
+      label: Terminal output
+      description: Run `flatpak run fr.arnaudmichel.baleine` from a terminal and paste what it prints.
+      render: text

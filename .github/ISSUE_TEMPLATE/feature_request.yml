@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an idea for Baleine
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the need rather than the solution, if possible.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could Baleine help?
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: How do you do it today?
+      description: Command line, another tool...
