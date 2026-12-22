@@ -177,7 +177,8 @@ impl Window {
         footer_sub.add_css_class("caption");
         footer_texts.append(&footer_title);
         footer_texts.append(&footer_sub);
-        let footer_button = widgets::icon_button("media-playback-start-symbolic", &gettext("Start Engine"));
+        let footer_button =
+            widgets::icon_button("media-playback-start-symbolic", &gettext("Start Engine"));
         footer_button.set_visible(false);
         footer_row.append(&footer_dot);
         footer_row.append(&footer_texts);
@@ -254,7 +255,9 @@ impl Window {
         let podman_btn = widgets::pill_button(&gettext("Use Podman Instead"), false);
         podman_btn.set_halign(gtk::Align::Center);
         podman_btn.set_visible(false);
-        podman_btn.set_tooltip_text(Some(&gettext("Enable Podman’s rootless socket (podman.socket) and connect to it")));
+        podman_btn.set_tooltip_text(Some(&gettext(
+            "Enable Podman’s rootless socket (podman.socket) and connect to it",
+        )));
 
         let manual = gtk::Box::new(gtk::Orientation::Vertical, 8);
         manual.set_margin_top(8);
@@ -440,7 +443,8 @@ impl Window {
         this.setup_actions();
         this.save_size_on_close();
         this.show_section(Section::Containers);
-        this.sidebar_list.select_row(this.sidebar_list.row_at_index(0).as_ref());
+        this.sidebar_list
+            .select_row(this.sidebar_list.row_at_index(0).as_ref());
         this.connect();
         this
     }
@@ -464,18 +468,20 @@ impl Window {
         let w = Rc::downgrade(self);
         widgets::add_action(&group, "search", move || {
             if let Some(w) = w.upgrade()
-                && let Some(bar) = w.pages.search_bar(w.current.get()) {
-                    bar.set_search_mode(!bar.is_search_mode());
-                }
+                && let Some(bar) = w.pages.search_bar(w.current.get())
+            {
+                bar.set_search_mode(!bar.is_search_mode());
+            }
         });
         let w = Rc::downgrade(self);
         let section = gio::SimpleAction::new("section", Some(glib::VariantTy::INT32));
         section.connect_activate(move |_, v| {
             if let (Some(w), Some(i)) = (w.upgrade(), v.and_then(|v| v.get::<i32>()))
-                && let Some(s) = Section::ALL.get(i as usize) {
-                    w.show_section(*s);
-                    w.split.set_show_content(true);
-                }
+                && let Some(s) = Section::ALL.get(i as usize)
+            {
+                w.show_section(*s);
+                w.split.set_show_content(true);
+            }
         });
         group.add_action(&section);
         self.window.insert_action_group("win", Some(&group));
@@ -521,16 +527,23 @@ impl Window {
         let page = self.pages.page(s);
         self.ctx.nav.replace(&[page]);
         if let Some(row) = self.sidebar_list.row_at_index(s.index() as i32)
-            && !row.is_selected() {
-                self.sidebar_list.select_row(Some(&row));
-            }
+            && !row.is_selected()
+        {
+            self.sidebar_list.select_row(Some(&row));
+        }
         if let Some(content) = self.split.content() {
             content.set_title(&s.title());
         }
     }
 
     fn set_footer(&self, class: &str, title: &str, sub: &str, show_start: bool) {
-        for c in ["status-running", "status-exited", "status-paused", "status-unhealthy", "status-restarting"] {
+        for c in [
+            "status-running",
+            "status-exited",
+            "status-paused",
+            "status-unhealthy",
+            "status-restarting",
+        ] {
             self.footer_dot.remove_css_class(c);
         }
         self.footer_dot.add_css_class(class);
@@ -568,7 +581,9 @@ impl Window {
             match res {
                 Ok(info) => this.on_connected(info),
                 Err(e) => {
-                    let denied = e.downcast_ref::<engine::PermissionDenied>().map(|p| p.socket.clone());
+                    let denied = e
+                        .downcast_ref::<engine::PermissionDenied>()
+                        .map(|p| p.socket.clone());
                     this.show_down(&format!("{e:#}"), denied);
                 }
             }
@@ -579,7 +594,11 @@ impl Window {
         let was_connected = self.connected.replace(true);
         let product = if info.is_podman() { "Podman" } else { "Docker" };
         let title = gettext("{} running").replace("{}", product);
-        let sub = format!("v{} · {}", info.version, info.host.trim_start_matches("unix://"));
+        let sub = format!(
+            "v{} · {}",
+            info.version,
+            info.host.trim_start_matches("unix://")
+        );
         self.set_footer("status-running", &title, &sub, false);
         *self.ctx.engine.borrow_mut() = Some(info);
         self.content_stack.set_visible_child_name("main");
@@ -598,11 +617,15 @@ impl Window {
     /// Ask for the administrator password and give the user access to the
     /// engine socket, then connect.
     fn grant_access(self: &Rc<Self>, button: gtk::Button) {
-        let Some(socket) = self.denied_socket.borrow().clone() else { return };
+        let Some(socket) = self.denied_socket.borrow().clone() else {
+            return;
+        };
         button.set_sensitive(false);
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let res = crate::runtime::run(async move { engine::grant_socket_access(&socket).await }).await;
+            let res =
+                crate::runtime::run(async move { engine::grant_socket_access(&socket).await })
+                    .await;
             button.set_sensitive(true);
             match res {
                 Ok(engine::GrantResult::Cancelled) => {}
@@ -613,9 +636,9 @@ impl Window {
                             this.ctx.toast(&gettext("Access granted"));
                             this.on_connected(info);
                         }
-                        Err(_) => this.ctx.toast(&gettext(
-                            "Access granted. Log out and back in to finish.",
-                        )),
+                        Err(_) => this
+                            .ctx
+                            .toast(&gettext("Access granted. Log out and back in to finish.")),
                     }
                 }
                 Err(e) => this.ctx.error(&gettext("Cannot grant access"), &e),
@@ -634,9 +657,14 @@ impl Window {
                 Ok(_) => {
                     crate::config::update(|s| s.connection = "auto".into());
                     this.ctx.toast(&gettext("Podman socket enabled"));
-                    glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || this.connect());
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(500),
+                        move || this.connect(),
+                    );
                 }
-                Err(e) => this.ctx.error(&gettext("Cannot enable the Podman socket"), &e),
+                Err(e) => this
+                    .ctx
+                    .error(&gettext("Cannot enable the Podman socket"), &e),
             }
         });
     }
@@ -653,7 +681,12 @@ impl Window {
         self.ctx.usage_label.set_visible(false);
         *self.denied_socket.borrow_mut() = denied.clone();
         if let Some(socket) = &denied {
-            self.set_footer("status-unhealthy", &gettext("Permission denied"), socket, false);
+            self.set_footer(
+                "status-unhealthy",
+                &gettext("Permission denied"),
+                socket,
+                false,
+            );
             self.down_page.set_title(&gettext("Permission Needed"));
             self.down_page.set_description(Some(&gettext(
                 "Docker is running, but your account is not allowed to use it yet.",
@@ -665,7 +698,8 @@ impl Window {
             });
         } else {
             self.set_footer("status-exited", &gettext("Engine stopped"), error, true);
-            self.down_page.set_title(&gettext("Container Engine Not Running"));
+            self.down_page
+                .set_title(&gettext("Container Engine Not Running"));
             self.down_page.set_description(Some(&format!(
                 "{}\n\n<small>{}</small>",
                 gettext("Baleine could not reach Docker or Podman. Start the engine, or check the connection settings."),
@@ -702,11 +736,15 @@ impl Window {
             }
             let w2 = w.clone();
             glib::spawn_future_local(async move {
-                let r = crate::runtime::run(async { engine::docker()?.ping().await.map_err(anyhow::Error::from) }).await;
+                let r = crate::runtime::run(async {
+                    engine::docker()?.ping().await.map_err(anyhow::Error::from)
+                })
+                .await;
                 if let Err(e) = r
-                    && w2.connected.get() {
-                        w2.on_disconnected(&format!("{e:#}"));
-                    }
+                    && w2.connected.get()
+                {
+                    w2.on_disconnected(&format!("{e:#}"));
+                }
             });
             glib::ControlFlow::Continue
         });
@@ -728,11 +766,14 @@ impl Window {
                     }
                     Err(_) => {
                         // The stream broke: check the connection.
-                        glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
-                            if w.connected.get() {
-                                w.connect();
-                            }
-                        });
+                        glib::timeout_add_local_once(
+                            std::time::Duration::from_secs(2),
+                            move || {
+                                if w.connected.get() {
+                                    w.connect();
+                                }
+                            },
+                        );
                         return;
                     }
                 }
@@ -744,10 +785,15 @@ impl Window {
     /// Desktop notification for noteworthy container events, when the window
     /// is not focused.
     fn notify(&self, ev: &crate::api::EngineEvent) {
-        if ev.kind != "container" || !crate::config::get().notifications || self.window.is_active() {
+        if ev.kind != "container" || !crate::config::get().notifications || self.window.is_active()
+        {
             return;
         }
-        let name = if ev.name.is_empty() { crate::format::short_id(&ev.id) } else { ev.name.clone() };
+        let name = if ev.name.is_empty() {
+            crate::format::short_id(&ev.id)
+        } else {
+            ev.name.clone()
+        };
         let (title, body) = match ev.action.as_str() {
             "die" => {
                 let code = ev.attributes.get("exitCode").cloned().unwrap_or_default();
@@ -756,12 +802,27 @@ impl Window {
                 }
                 (
                     gettext("Container exited with an error"),
-                    gettext("{name} exited with code {code}").replace("{name}", &name).replace("{code}", &code),
+                    gettext("{name} exited with code {code}")
+                        .replace("{name}", &name)
+                        .replace("{code}", &code),
                 )
             }
-            "oom" => (gettext("Container out of memory"), gettext("{} was killed by the OOM killer").replace("{}", &name)),
-            a if a.starts_with("health_status: unhealthy") || a == "health_status" && ev.attributes.get("health_status").map(|s| s == "unhealthy").unwrap_or(false) => {
-                (gettext("Container unhealthy"), gettext("{} failed its health check").replace("{}", &name))
+            "oom" => (
+                gettext("Container out of memory"),
+                gettext("{} was killed by the OOM killer").replace("{}", &name),
+            ),
+            a if a.starts_with("health_status: unhealthy")
+                || a == "health_status"
+                    && ev
+                        .attributes
+                        .get("health_status")
+                        .map(|s| s == "unhealthy")
+                        .unwrap_or(false) =>
+            {
+                (
+                    gettext("Container unhealthy"),
+                    gettext("{} failed its health check").replace("{}", &name),
+                )
             }
             _ => return,
         };
@@ -781,7 +842,10 @@ impl Window {
             match crate::runtime::run(engine::host_command(cmd)).await {
                 Ok(_) => {
                     this.ctx.toast(&gettext("Engine started"));
-                    glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || this.connect());
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(800),
+                        move || this.connect(),
+                    );
                 }
                 Err(e) => {
                     this.ctx.error(&gettext("Cannot start the engine"), &e);

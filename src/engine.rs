@@ -296,7 +296,11 @@ pub enum GrantResult {
 /// until the daemon re-creates its socket.
 pub async fn grant_socket_access(socket: &str) -> Result<GrantResult> {
     let out = host_command(grant_command(socket)).await?;
-    Ok(if out.contains("BALEINE_CANCELLED") { GrantResult::Cancelled } else { GrantResult::Granted })
+    Ok(if out.contains("BALEINE_CANCELLED") {
+        GrantResult::Cancelled
+    } else {
+        GrantResult::Granted
+    })
 }
 
 fn grant_command(socket: &str) -> String {
@@ -446,7 +450,8 @@ mod grant_tests {
     /// Runs the generated command with fake pkexec/usermod/setfacl that log
     /// their arguments, to check quoting and the cancel detection.
     fn run(socket: &str, pkexec_rc: i32) -> (i32, String, String) {
-        let dir = std::env::temp_dir().join(format!("baleine-grant-{}-{pkexec_rc}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("baleine-grant-{}-{pkexec_rc}", std::process::id()));
         let bin = dir.join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         let log = dir.join("log");
@@ -456,14 +461,32 @@ mod grant_tests {
             Command::new("chmod").arg("+x").arg(&p).status().unwrap();
         };
         let log_s = log.display().to_string();
-        write("pkexec", format!("#!/bin/sh\n[ {pkexec_rc} = 0 ] || exit {pkexec_rc}\nexec \"$@\"\n"));
-        write("usermod", format!("#!/bin/sh\necho \"usermod $*\" >> {log_s}\n"));
-        write("setfacl", format!("#!/bin/sh\necho \"setfacl $*\" >> {log_s}\n"));
+        write(
+            "pkexec",
+            format!("#!/bin/sh\n[ {pkexec_rc} = 0 ] || exit {pkexec_rc}\nexec \"$@\"\n"),
+        );
+        write(
+            "usermod",
+            format!("#!/bin/sh\necho \"usermod $*\" >> {log_s}\n"),
+        );
+        write(
+            "setfacl",
+            format!("#!/bin/sh\necho \"setfacl $*\" >> {log_s}\n"),
+        );
         let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
-        let out = Command::new("sh").arg("-c").arg(super::grant_command(socket)).env("PATH", path).output().unwrap();
+        let out = Command::new("sh")
+            .arg("-c")
+            .arg(super::grant_command(socket))
+            .env("PATH", path)
+            .output()
+            .unwrap();
         let logged = std::fs::read_to_string(&log).unwrap_or_default();
         let _ = std::fs::remove_dir_all(&dir);
-        (out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stdout).into(), logged)
+        (
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stdout).into(),
+            logged,
+        )
     }
 
     #[test]
@@ -473,12 +496,20 @@ mod grant_tests {
         std::fs::write(&f, "").unwrap();
         let (rc, out, log) = run(f.to_str().unwrap(), 0);
         let _ = std::fs::remove_file(&f);
-        let group = String::from_utf8(Command::new("id").arg("-gn").output().unwrap().stdout).unwrap();
-        let user = String::from_utf8(Command::new("id").arg("-un").output().unwrap().stdout).unwrap();
+        let group =
+            String::from_utf8(Command::new("id").arg("-gn").output().unwrap().stdout).unwrap();
+        let user =
+            String::from_utf8(Command::new("id").arg("-un").output().unwrap().stdout).unwrap();
         assert_eq!(rc, 0);
         assert!(!out.contains("BALEINE_CANCELLED"));
-        assert!(log.contains(&format!("usermod -aG {} {}", group.trim(), user.trim())), "{log}");
-        assert!(log.contains(&format!("setfacl -m u:{}:rw {}", user.trim(), f.display())), "{log}");
+        assert!(
+            log.contains(&format!("usermod -aG {} {}", group.trim(), user.trim())),
+            "{log}"
+        );
+        assert!(
+            log.contains(&format!("setfacl -m u:{}:rw {}", user.trim(), f.display())),
+            "{log}"
+        );
     }
 
     #[test]

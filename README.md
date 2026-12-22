@@ -144,7 +144,8 @@ src/
 ├── application.rs    AdwApplication, actions, About, shortcuts
 ├── runtime.rs        bridge between Tokio and the GLib main loop
 ├── engine.rs         socket discovery, contexts, connection, host commands
-├── api.rs            engine operations (bollard), turned into simple models for the UI
+├── api/              engine operations (bollard), turned into simple models for the UI:
+│                     containers, stats, exec, files, images, run, volumes, networks, build, system
 ├── config.rs         persistent JSON preferences
 ├── format.rs         sizes, relative dates, ANSI parser
 ├── debug.rs          scripted screenshots

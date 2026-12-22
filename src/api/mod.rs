@@ -1,0 +1,337 @@
+//! Engine operations used by the UI. Every function here is meant to run on the
+//! Tokio runtime (see `runtime::run`), and returns plain data the UI can show.
+
+use crate::engine::docker;
+use anyhow::{Result, anyhow};
+use bollard::models::*;
+use bollard::query_parameters as qp;
+use futures_util::StreamExt;
+use std::collections::HashMap;
+
+mod build;
+mod containers;
+mod exec;
+mod files;
+mod images;
+mod networks;
+mod run;
+mod stats;
+mod system;
+mod volumes;
+
+pub use build::*;
+pub use containers::*;
+pub use exec::*;
+pub use files::*;
+pub use images::*;
+pub use networks::*;
+pub use run::*;
+pub use stats::*;
+pub use system::*;
+pub use volumes::*;
+
+fn enum_str<T: std::fmt::Display>(v: &Option<T>) -> String {
+    v.as_ref()
+        .map(|s| s.to_string().to_lowercase())
+        .unwrap_or_default()
+}
+
+trait IfEmpty {
+    fn if_empty(self, default: &str) -> String;
+}
+impl IfEmpty for String {
+    fn if_empty(self, default: &str) -> String {
+        if self.is_empty() {
+            default.to_string()
+        } else {
+            self
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn words() {
+        assert_eq!(
+            shell_words("sh -c 'echo hi there'"),
+            vec!["sh", "-c", "echo hi there"]
+        );
+        assert_eq!(shell_words(r#"a "b c" d\ e"#), vec!["a", "b c", "d e"]);
+        assert_eq!(shell_words("  "), Vec::<String>::new());
+    }
+
+    #[test]
+    fn references() {
+        assert_eq!(split_reference("nginx"), ("nginx".into(), "latest".into()));
+        assert_eq!(
+            split_reference("nginx:1.27"),
+            ("nginx".into(), "1.27".into())
+        );
+        assert_eq!(
+            split_reference("localhost:5000/app"),
+            ("localhost:5000/app".into(), "latest".into())
+        );
+        assert_eq!(
+            split_reference("localhost:5000/app:v2"),
+            ("localhost:5000/app".into(), "v2".into())
+        );
+    }
+
+    #[test]
+    fn dockerignore() {
+        let p = vec![
+            "target".to_string(),
+            "**/node_modules".to_string(),
+            "*.log".to_string(),
+        ];
+        assert!(ignored("target", &p));
+        assert!(ignored("target/debug/x", &p));
+        assert!(ignored("web/node_modules", &p));
+        assert!(ignored("debug.log", &p));
+        assert!(!ignored("src/main.rs", &p));
+    }
+}
+
+/// Integration tests against a live engine. Run with:
+/// `DOCKER_HOST=unix:///path/to.sock cargo test -- --ignored --test-threads=1`
+#[cfg(test)]
+mod live {
+    use super::*;
+
+    fn rt() -> tokio::runtime::Runtime {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+    }
+
+    async fn connect() {
+        let req = crate::engine::ConnectionRequest {
+            mode: "auto".into(),
+            context: String::new(),
+            host: String::new(),
+        };
+        crate::engine::connect(req).await.expect("engine reachable");
+    }
+
+    #[test]
+    #[ignore]
+    fn lists_everything() {
+        rt().block_on(async {
+            connect().await;
+            assert!(!list_containers().await.unwrap().is_empty());
+            assert!(!list_images().await.unwrap().is_empty());
+            list_volumes().await.unwrap();
+            assert!(!list_networks().await.unwrap().is_empty());
+            let du = disk_usage().await.unwrap();
+            assert!(du.images.1 > 0);
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn run_exec_files_and_remove() {
+        rt().block_on(async {
+            connect().await;
+            let opts = RunOptions {
+                image: "docker.io/library/alpine:latest".into(),
+                name: "baleine-it".into(),
+                env: vec![("HELLO".into(), "world".into())],
+                ports: vec![("18081".into(), "80".into(), "tcp".into())],
+                command: "sh -c 'echo started; sleep 600'".into(),
+                memory_mb: 64,
+                ..Default::default()
+            };
+            let _ = container_action("baleine-it".into(), ContainerAction::Remove).await;
+            let id = run_container(opts).await.unwrap();
+            let c = list_containers()
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|c| c.id == id)
+                .unwrap();
+            assert!(c.is_running());
+            assert_eq!(c.ports[0].public, Some(18081));
+            let (out, _) = exec_capture(
+                id.clone(),
+                vec!["sh".into(), "-c".into(), "echo $HELLO".into()],
+            )
+            .await
+            .unwrap();
+            assert_eq!(out.trim(), "world");
+            let entries = list_dir(id.clone(), "/etc".into()).await.unwrap();
+            assert!(entries.iter().any(|e| e.name == "hostname"));
+            upload_file(
+                id.clone(),
+                "/tmp".into(),
+                "x.txt".into(),
+                b"hi there".to_vec(),
+            )
+            .await
+            .unwrap();
+            let tar = download_path(id.clone(), "/tmp/x.txt".into())
+                .await
+                .unwrap();
+            assert_eq!(first_file_from_tar(&tar).unwrap(), b"hi there");
+            // Logs
+            let rx = stream_logs(id.clone(), 10, false, false);
+            let mut text = String::new();
+            while let Ok(c) = rx.recv().await {
+                match c {
+                    OutputChunk::Stdout(b) => text.push_str(&String::from_utf8_lossy(&b)),
+                    OutputChunk::End => break,
+                    _ => {}
+                }
+            }
+            assert!(text.contains("started"), "logs: {text:?}");
+            // Interactive exec
+            let s = exec_session(id.clone(), vec!["sh".into()], true, 80, 24);
+            s.input
+                .send(ExecInput::Data(b"echo ma$((40+2))rk\nexit\n".to_vec()))
+                .await
+                .unwrap();
+            let mut out = String::new();
+            while let Ok(c) = s.output.recv().await {
+                match c {
+                    OutputChunk::Stdout(b) | OutputChunk::Stderr(b) => {
+                        out.push_str(&String::from_utf8_lossy(&b))
+                    }
+                    _ => break,
+                }
+            }
+            assert!(out.contains("ma42rk"), "exec output: {out:?}");
+            let stats = stats_snapshot(vec![id.clone()]).await.unwrap();
+            assert!(stats.get(&id).map(|s| s.mem_usage > 0).unwrap_or(false));
+            container_action(id.clone(), ContainerAction::Pause)
+                .await
+                .unwrap();
+            container_action(id.clone(), ContainerAction::Unpause)
+                .await
+                .unwrap();
+            container_action(id, ContainerAction::Remove).await.unwrap();
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn build_tag_and_remove() {
+        rt().block_on(async {
+            connect().await;
+            let dir = std::env::temp_dir().join("baleine-build-test");
+            let _ = std::fs::create_dir_all(dir.join("ignored"));
+            std::fs::write(dir.join("Dockerfile"), "FROM docker.io/library/alpine:latest\nARG MSG=x\nCOPY hello.txt /hello.txt\nRUN echo $MSG > /msg\n").unwrap();
+            std::fs::write(dir.join("hello.txt"), "hello").unwrap();
+            std::fs::write(dir.join(".dockerignore"), "ignored\n").unwrap();
+            let mut args = HashMap::new();
+            args.insert("MSG".to_string(), "built".to_string());
+            let rx = build_image(dir, "Dockerfile".into(), "baleine-test:1".into(), args, false, false);
+            let mut ok = false;
+            while let Ok(ev) = rx.recv().await {
+                match ev {
+                    BuildEvent::Done(_) => {
+                        ok = true;
+                        break;
+                    }
+                    BuildEvent::Error(e) => panic!("build failed: {e}"),
+                    BuildEvent::Line(_) => {}
+                }
+            }
+            assert!(ok);
+            tag_image("baleine-test:1".into(), "baleine-test".into(), "2".into()).await.unwrap();
+            let imgs = list_images().await.unwrap();
+            assert!(imgs.iter().any(|i| i.repo.ends_with("baleine-test") && i.tag == "2"));
+            let hist = image_history("baleine-test:1".into()).await.unwrap();
+            assert!(!hist.is_empty());
+            let path = std::env::temp_dir().join("baleine-test.tar");
+            assert!(save_image("baleine-test:1".into(), path.clone()).await.unwrap() > 0);
+            remove_image("baleine-test:2".into(), false).await.unwrap();
+            remove_image("baleine-test:1".into(), true).await.unwrap();
+            load_image(path).await.unwrap();
+            remove_image("baleine-test:1".into(), true).await.unwrap();
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn volumes_and_networks() {
+        rt().block_on(async {
+            connect().await;
+            let v = create_volume("baleine-vol".into(), String::new(), Default::default())
+                .await
+                .unwrap();
+            assert!(list_volumes().await.unwrap().iter().any(|x| x.name == v));
+            inspect_volume_json(v.clone()).await.unwrap();
+            remove_volume(v).await.unwrap();
+            // Left over by an interrupted run.
+            let _ = container_action("baleine-sleeper".into(), ContainerAction::Remove).await;
+            let _ = remove_network("baleine-net".into()).await;
+            run_container(RunOptions {
+                image: "docker.io/library/alpine:latest".into(),
+                name: "baleine-sleeper".into(),
+                command: "sleep 600".into(),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+            create_network(
+                "baleine-net".into(),
+                "bridge".into(),
+                "172.31.99.0/24".into(),
+                String::new(),
+                false,
+            )
+            .await
+            .unwrap();
+            let nets = list_networks().await.unwrap();
+            let n = nets.iter().find(|n| n.name == "baleine-net").unwrap();
+            assert_eq!(n.subnet, "172.31.99.0/24");
+            connect_network("baleine-net".into(), "baleine-sleeper".into())
+                .await
+                .unwrap();
+            let nets = list_networks().await.unwrap();
+            assert!(
+                nets.iter()
+                    .find(|n| n.name == "baleine-net")
+                    .unwrap()
+                    .containers
+                    .contains(&"baleine-sleeper".to_string())
+            );
+            disconnect_network("baleine-net".into(), "baleine-sleeper".into())
+                .await
+                .unwrap();
+            remove_network(n.id.clone()).await.unwrap();
+            container_action("baleine-sleeper".into(), ContainerAction::Remove)
+                .await
+                .unwrap();
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn search_and_pull() {
+        rt().block_on(async {
+            connect().await;
+            let r = search_images("busybox".into()).await.unwrap();
+            assert!(!r.is_empty());
+            let rx = pull_image("docker.io/library/busybox:latest".into());
+            let mut done = false;
+            while let Ok(p) = rx.recv().await {
+                match p {
+                    Progress::Done => {
+                        done = true;
+                        break;
+                    }
+                    Progress::Error(e) => panic!("{e}"),
+                    _ => {}
+                }
+            }
+            assert!(done);
+            remove_image("docker.io/library/busybox:latest".into(), true)
+                .await
+                .unwrap();
+        });
+    }
+}
