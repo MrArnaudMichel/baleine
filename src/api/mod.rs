@@ -10,6 +10,8 @@ use std::collections::HashMap;
 
 mod build;
 pub mod compose;
+mod pods;
+pub use pods::*;
 mod containers;
 mod exec;
 mod files;
@@ -49,6 +51,50 @@ impl IfEmpty for String {
             self
         }
     }
+}
+
+/// An HTTP request to the engine socket for the endpoints bollard has no
+/// wrapper for (Podman's libpod API, /auth). HTTP/1.0 keeps the response
+/// unchunked. Returns the status code and the body; Unix sockets only.
+pub(crate) async fn raw_request(
+    method: &str,
+    path: &str,
+    body: Option<String>,
+) -> Result<(u16, String)> {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let socket = crate::engine::current_socket()
+        .ok_or_else(|| anyhow!("this needs an engine reached through a Unix socket"))?;
+    let body = body.unwrap_or_default();
+    let request = format!(
+        "{method} {path} HTTP/1.0\r\nHost: d\r\nContent-Type: application/json\r\n\
+         Content-Length: {}\r\n\r\n{body}",
+        body.len()
+    );
+    let mut stream = tokio::net::UnixStream::connect(&socket).await?;
+    stream.write_all(request.as_bytes()).await?;
+    let mut response = Vec::new();
+    tokio::time::timeout(
+        std::time::Duration::from_secs(120),
+        stream.read_to_end(&mut response),
+    )
+    .await
+    .map_err(|_| anyhow!("the engine did not answer"))??;
+    let response = String::from_utf8_lossy(&response);
+    let (head, body) = response.split_once("\r\n\r\n").unwrap_or((&response, ""));
+    let status = head
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    Ok((status, body.to_string()))
+}
+
+/// The "message" of an engine error body, or the HTTP status.
+pub(crate) fn error_message(status: u16, body: &str) -> String {
+    serde_json::from_str::<serde_json::Value>(body)
+        .ok()
+        .and_then(|v| v["message"].as_str().map(String::from))
+        .unwrap_or_else(|| format!("HTTP {status}"))
 }
 
 #[cfg(test)]
@@ -388,6 +434,45 @@ mod live {
                     );
                 }
             }
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn podman_pods() {
+        rt().block_on(async {
+            connect().await;
+            let Ok(pods) = list_pods().await else {
+                eprintln!("not a Podman engine: skipped");
+                return;
+            };
+            let _ = pods;
+            let _ = std::process::Command::new("podman")
+                .args(["pod", "rm", "-f", "baleine-it-pod"])
+                .output();
+            let ok = std::process::Command::new("podman")
+                .args(["pod", "create", "--name", "baleine-it-pod"])
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false);
+            if !ok {
+                eprintln!("no podman command: skipped");
+                return;
+            }
+            let find = || async {
+                list_pods()
+                    .await
+                    .unwrap()
+                    .into_iter()
+                    .find(|p| p.name == "baleine-it-pod")
+            };
+            let pod = find().await.expect("pod listed");
+            pod_action(pod.id.clone(), PodAction::Start).await.unwrap();
+            assert!(find().await.unwrap().is_running());
+            pod_action(pod.id.clone(), PodAction::Stop).await.unwrap();
+            assert!(!find().await.unwrap().is_running());
+            pod_action(pod.id.clone(), PodAction::Remove).await.unwrap();
+            assert!(find().await.is_none());
         });
     }
 }

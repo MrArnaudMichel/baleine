@@ -268,55 +268,25 @@ pub async fn logout(server: String) -> Result<()> {
         .map_err(|e| anyhow!("cannot remove the credentials: {e}"))
 }
 
-/// `POST /auth` on the engine. bollard has no wrapper for it, so the request
-/// is written by hand; it is only possible on Unix sockets, otherwise the
-/// credentials are checked at the first pull or push.
+/// `POST /auth` on the engine. Only possible on Unix sockets (see
+/// [`raw_request`]); otherwise the credentials are checked at the first pull
+/// or push.
 async fn check_auth(server: &str, username: &str, password: &str) -> Result<()> {
-    use tokio::io::{AsyncReadExt, AsyncWriteExt};
-    let Some(socket) = crate::engine::current_socket() else {
+    if crate::engine::current_socket().is_none() {
         return Ok(());
-    };
+    }
     let body = serde_json::json!({
         "username": username,
         "password": password,
         "serveraddress": server,
     })
     .to_string();
-    let request = format!(
-        "POST /auth HTTP/1.1\r\nHost: docker\r\nContent-Type: application/json\r\n\
-         Content-Length: {}\r\nConnection: close\r\n\r\n{body}",
-        body.len()
-    );
-    let mut stream = tokio::net::UnixStream::connect(&socket).await?;
-    stream.write_all(request.as_bytes()).await?;
-    let mut response = Vec::new();
-    tokio::time::timeout(
-        std::time::Duration::from_secs(30),
-        stream.read_to_end(&mut response),
-    )
-    .await
-    .map_err(|_| anyhow!("the registry did not answer"))??;
-    let response = String::from_utf8_lossy(&response);
-    let status: u16 = response
-        .split_whitespace()
-        .nth(1)
-        .and_then(|s| s.parse().ok())
-        .unwrap_or(0);
+    let (status, body) = raw_request("POST", "/auth", Some(body)).await?;
     if (200..300).contains(&status) {
-        return Ok(());
+        Ok(())
+    } else {
+        Err(anyhow!("login failed: {}", error_message(status, &body)))
     }
-    let message = response
-        .split("\r\n\r\n")
-        .nth(1)
-        .and_then(|b| {
-            // The body may be chunked: take the JSON object in it.
-            let start = b.find('{')?;
-            let end = b.rfind('}')?;
-            serde_json::from_str::<serde_json::Value>(&b[start..=end]).ok()
-        })
-        .and_then(|v| v["message"].as_str().map(String::from))
-        .unwrap_or_else(|| format!("HTTP {status}"));
-    Err(anyhow!("login failed: {message}"))
 }
 
 #[cfg(test)]

@@ -38,6 +38,8 @@ pub struct ContainersPage {
     loaded: Cell<bool>,
     /// What the list shows, to skip rebuilding it when nothing changed.
     rendered: RefCell<String>,
+    /// Podman pods (empty with Docker).
+    pods: RefCell<Vec<api::Pod>>,
 }
 
 impl ContainersPage {
@@ -168,6 +170,7 @@ impl ContainersPage {
             stats_in_flight: Cell::new(false),
             loaded: Cell::new(false),
             rendered: RefCell::new(String::new()),
+            pods: RefCell::new(Vec::new()),
         });
         this.page
             .insert_action_group("containers", Some(&this.sort_actions()));
@@ -242,13 +245,29 @@ impl ContainersPage {
         if !self.loaded.get() {
             self.stack.set_visible_child_name("loading");
         }
+        let podman = self
+            .ctx
+            .engine
+            .borrow()
+            .as_ref()
+            .is_some_and(|e| e.is_podman());
         let w = Rc::downgrade(self);
         self.ctx.spawn(
             gettext("Cannot list containers"),
-            api::list_containers(),
-            move |items| {
+            async move {
+                let items = api::list_containers().await?;
+                // Pods are a bonus: their absence must not hide the list.
+                let pods = if podman {
+                    api::list_pods().await.unwrap_or_default()
+                } else {
+                    Vec::new()
+                };
+                Ok((items, pods))
+            },
+            move |(items, pods)| {
                 if let Some(w) = w.upgrade() {
                     w.loaded.set(true);
+                    *w.pods.borrow_mut() = pods;
                     // Drop selections of containers that disappeared.
                     let ids: HashSet<String> = items.iter().map(|c| c.id.clone()).collect();
                     w.selected.borrow_mut().retain(|id| ids.contains(id));
@@ -324,7 +343,12 @@ impl ContainersPage {
     fn fingerprint(&self, visible: &[Container], total: usize) -> String {
         use std::fmt::Write;
         let mut f = format!(
-            "{total}|{}|{}|{:?}|",
+            "{total}|{:?}|{}|{}|{:?}|",
+            self.pods
+                .borrow()
+                .iter()
+                .map(|p| (&p.id, &p.name, &p.status, &p.containers))
+                .collect::<Vec<_>>(),
             self.selecting.get(),
             crate::config::get().group_compose,
             self.expanded
@@ -380,33 +404,150 @@ impl ContainersPage {
             return;
         }
         let group = crate::config::get().group_compose;
-        // Keep the sort order, grouping compose projects at the position of
-        // their first container.
+        let pods = self.pods.borrow().clone();
+        let pod_of = |c: &Container| pods.iter().position(|p| p.containers.contains(&c.id));
+        // Keep the sort order, grouping pods and compose projects at the
+        // position of their first container.
+        enum Entry<'a> {
+            One(&'a Container),
+            Project(String),
+            Pod(usize),
+        }
         let mut projects: BTreeMap<String, Vec<&Container>> = BTreeMap::new();
-        let mut order: Vec<Result<&Container, String>> = Vec::new();
+        let mut pod_members: BTreeMap<usize, Vec<&Container>> = BTreeMap::new();
+        let mut order: Vec<Entry> = Vec::new();
         for c in &visible {
+            if let (Some(i), true) = (pod_of(c), group) {
+                if !pod_members.contains_key(&i) {
+                    order.push(Entry::Pod(i));
+                }
+                pod_members.entry(i).or_default().push(c);
+                continue;
+            }
             match (&c.project, group) {
                 (Some(p), true) => {
                     if !projects.contains_key(p) {
-                        order.push(Err(p.clone()));
+                        order.push(Entry::Project(p.clone()));
                     }
                     projects.entry(p.clone()).or_default().push(c);
                 }
-                _ => order.push(Ok(c)),
+                _ => order.push(Entry::One(c)),
             }
         }
         for entry in order {
             match entry {
-                Ok(c) => {
+                Entry::One(c) => {
                     let row = self.container_row(c, false);
                     self.list.append(&row);
                 }
-                Err(project) => {
+                Entry::Project(project) => {
                     let members = &projects[&project];
                     self.list.append(&self.project_row(&project, members));
                 }
+                Entry::Pod(i) => {
+                    self.list.append(&self.pod_row(&pods[i], &pod_members[&i]));
+                }
             }
         }
+    }
+
+    fn pod_row(self: &Rc<Self>, pod: &api::Pod, members: &[&Container]) -> adw::ExpanderRow {
+        let row = adw::ExpanderRow::builder()
+            .use_markup(false)
+            .title(&pod.name)
+            .subtitle(
+                gettext("Pod · {status} · {n} containers")
+                    .replace("{status}", &pod.status)
+                    .replace("{n}", &pod.containers.len().to_string()),
+            )
+            .expanded(self.expanded.borrow().contains(&format!("pod:{}", pod.id)))
+            .build();
+        row.add_prefix(&widgets::status_dot(pod.status_class()));
+        row.add_prefix(&gtk::Image::from_icon_name("view-grid-symbolic"));
+        let running = pod.is_running();
+        let mut buttons = vec![(
+            if running {
+                "media-playback-stop-symbolic"
+            } else {
+                "media-playback-start-symbolic"
+            },
+            if running {
+                gettext("Stop pod")
+            } else {
+                gettext("Start pod")
+            },
+            if running {
+                api::PodAction::Stop
+            } else {
+                api::PodAction::Start
+            },
+        )];
+        buttons.push((
+            "view-refresh-symbolic",
+            gettext("Restart pod"),
+            api::PodAction::Restart,
+        ));
+        buttons.push((
+            "user-trash-symbolic",
+            gettext("Delete pod"),
+            api::PodAction::Remove,
+        ));
+        // ExpanderRow packs suffixes from the end: add them in reverse.
+        for (icon, tip, action) in buttons.into_iter().rev() {
+            let b = widgets::icon_button(icon, &tip);
+            let ctx = self.ctx.clone();
+            let id = pod.id.clone();
+            let name = pod.name.clone();
+            b.connect_clicked(move |_| {
+                let ctx = ctx.clone();
+                let id = id.clone();
+                let name = name.clone();
+                glib::spawn_future_local(async move {
+                    if action == api::PodAction::Remove
+                        && !ctx
+                            .confirm(
+                                &gettext("Delete Pod?"),
+                                &gettext(
+                                    "“{}” and all its containers will be stopped and deleted.",
+                                )
+                                .replace("{}", &name),
+                                &gettext("Delete"),
+                                true,
+                            )
+                            .await
+                    {
+                        return;
+                    }
+                    ctx.act(
+                        gettext("Cannot change the pod"),
+                        api::pod_action(id, action),
+                        None,
+                    );
+                });
+            });
+            row.add_suffix(&b);
+        }
+        for c in members {
+            let r = self.container_row(c, true);
+            if c.id == pod.infra_id {
+                r.set_subtitle(&gettext(
+                    "Infrastructure container (holds the pod namespaces)",
+                ));
+            }
+            row.add_row(&r);
+        }
+        let w = Rc::downgrade(self);
+        let key = format!("pod:{}", pod.id);
+        row.connect_expanded_notify(move |r| {
+            if let Some(w) = w.upgrade() {
+                if r.is_expanded() {
+                    w.expanded.borrow_mut().insert(key.clone());
+                } else {
+                    w.expanded.borrow_mut().remove(&key);
+                }
+            }
+        });
+        row
     }
 
     fn project_row(self: &Rc<Self>, project: &str, members: &[&Container]) -> adw::ExpanderRow {
