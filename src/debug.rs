@@ -110,6 +110,26 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         adj.set_value(arg.parse::<f64>().unwrap_or(adj.upper()));
                     }
                 }
+                // click:<tooltip>: click the visible button with this tooltip.
+                "click" => {
+                    match find_last(&window.clone().upcast(), &|w| {
+                        w.is_mapped()
+                            && w.is::<gtk::Button>()
+                            && (w.tooltip_text().is_some_and(|t| t == arg)
+                                || w.downcast_ref::<gtk::Button>()
+                                    .and_then(|b| b.label())
+                                    .is_some_and(|l| l == arg))
+                    }) {
+                        Some(b) => {
+                            if let Some(t) = b.downcast_ref::<gtk::ToggleButton>() {
+                                t.set_active(!t.is_active());
+                            } else if let Some(b) = b.downcast_ref::<gtk::Button>() {
+                                b.emit_clicked();
+                            }
+                        }
+                        None => eprintln!("baleine: no button “{arg}”"),
+                    }
+                }
                 "tab" => {
                     if let Some(stack) = find_last(&window.clone().upcast(), &|w| {
                         w.downcast_ref::<adw::ViewStack>()

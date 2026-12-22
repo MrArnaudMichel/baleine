@@ -4,7 +4,7 @@ use super::{Ctx, dialogs, widgets};
 use crate::api::{self, Image};
 use crate::format;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -28,6 +28,7 @@ pub struct ImagesPage {
     updates: RefCell<std::collections::HashMap<String, bool>>,
     updates_checked: Cell<Option<std::time::Instant>>,
     checking: Cell<bool>,
+    selection: Rc<super::selection::Selection>,
 }
 
 impl ImagesPage {
@@ -54,6 +55,7 @@ impl ImagesPage {
             .tooltip_text(gettext("More actions"))
             .build();
         header.pack_end(&more);
+        let selection = super::selection::Selection::new(&header, &toolbar);
         header.pack_end(&widgets::sort_button(
             &[
                 (gettext("Newest First"), "created"),
@@ -130,6 +132,7 @@ impl ImagesPage {
             items: RefCell::new(Vec::new()),
             loaded: Cell::new(false),
             rendered: RefCell::new(String::new()),
+            selection,
             updates: RefCell::new(Default::default()),
             updates_checked: Cell::new(None),
             checking: Cell::new(false),
@@ -141,6 +144,18 @@ impl ImagesPage {
             Some(glib::VariantTy::STRING),
             &crate::config::get().image_sort.to_variant(),
         );
+        let w = Rc::downgrade(&this);
+        this.selection.connect_changed(move || {
+            if let Some(w) = w.upgrade() {
+                w.rebuild();
+            }
+        });
+        let w = Rc::downgrade(&this);
+        this.selection.delete.connect_clicked(move |_| {
+            if let Some(w) = w.upgrade() {
+                w.delete_selected();
+            }
+        });
         let w = Rc::downgrade(&this);
         sort.connect_activate(move |a, v| {
             let Some(v) = v.and_then(|v| v.get::<String>()) else {
@@ -210,6 +225,8 @@ impl ImagesPage {
             move |items| {
                 if let Some(w) = w.upgrade() {
                     w.loaded.set(true);
+                    let refs: HashSet<String> = items.iter().map(|i| i.reference()).collect();
+                    w.selection.retain(|r| refs.contains(r));
                     *w.items.borrow_mut() = items;
                     w.rebuild();
                     w.check_updates();
@@ -265,7 +282,8 @@ impl ImagesPage {
             _ => items.sort_by_key(|i| std::cmp::Reverse(i.created)),
         }
         let fingerprint = format!(
-            "{:?}|{}|{}|{:?}|{:?}",
+            "{}|{:?}|{}|{}|{:?}|{:?}",
+            self.selection.state(),
             self.updates
                 .borrow()
                 .iter()
@@ -311,6 +329,7 @@ impl ImagesPage {
             .map(|s| s.to_string())
             .unwrap_or_default();
         let mut count = 0;
+        self.selection.begin();
         for img in items.iter().filter(|i| match f.as_str() {
             "used" => i.in_use,
             "unused" => !i.in_use,
@@ -346,6 +365,12 @@ impl ImagesPage {
         );
         row.set_activatable(true);
         row.add_prefix(&gtk::Image::from_icon_name("image-layers-symbolic"));
+        let selecting = self.selection.active();
+        if selecting {
+            let check = self.selection.check(&img.reference());
+            row.add_prefix(&check);
+            row.set_activatable_widget(Some(&check));
+        }
         row.add_suffix(&widgets::chip(
             &img.tag,
             Some(if img.dangling {
@@ -398,10 +423,83 @@ impl ImagesPage {
         delete.connect_clicked(move |_| delete_image(&ctx, &im, None));
         row.add_suffix(&delete);
 
-        let ctx = self.ctx.clone();
-        let r = img.reference();
-        row.connect_activated(move |_| super::image_details::open(&ctx, r.clone()));
+        if !selecting {
+            let ctx = self.ctx.clone();
+            let r = img.reference();
+            row.connect_activated(move |_| super::image_details::open(&ctx, r.clone()));
+        }
         row
+    }
+
+    /// Delete the selected images.
+    fn delete_selected(self: &Rc<Self>) {
+        let ids = self.selection.ids();
+        let images: Vec<Image> = self
+            .items
+            .borrow()
+            .iter()
+            .filter(|i| ids.contains(&i.reference()))
+            .cloned()
+            .collect();
+        if images.is_empty() {
+            return;
+        }
+        let w = Rc::downgrade(self);
+        let ctx = self.ctx.clone();
+        glib::spawn_future_local(async move {
+            let n = images.len();
+            let in_use = images.iter().filter(|i| i.in_use).count();
+            let mut body = ngettext(
+                "{} image will be deleted from this machine.",
+                "{} images will be deleted from this machine.",
+                n as u32,
+            )
+            .replace("{}", &n.to_string());
+            if in_use > 0 {
+                body.push(' ');
+                body.push_str(
+                    &ngettext(
+                        "{} of them is used by containers and will be kept.",
+                        "{} of them are used by containers and will be kept.",
+                        in_use as u32,
+                    )
+                    .replace("{}", &in_use.to_string()),
+                );
+            }
+            if !ctx
+                .confirm(&gettext("Delete Images?"), &body, &gettext("Delete"), true)
+                .await
+            {
+                return;
+            }
+            // Images used by containers are not forced: removing them would
+            // need the containers removed first.
+            let todo: Vec<(String, bool)> = images
+                .into_iter()
+                .filter(|i| !i.in_use)
+                .map(|i| (i.reference(), i.all_tags.len() > 1))
+                .collect();
+            let done = todo.len();
+            ctx.act(
+                gettext("Cannot delete some images"),
+                async move {
+                    let results = futures_util::future::join_all(
+                        todo.into_iter()
+                            .map(|(r, force)| api::remove_image(r, force)),
+                    )
+                    .await;
+                    results.into_iter().collect::<anyhow::Result<Vec<_>>>()?;
+                    Ok(())
+                },
+                Some(
+                    ngettext("{} image deleted", "{} images deleted", done as u32)
+                        .replace("{}", &done.to_string()),
+                ),
+            );
+            if let Some(w) = w.upgrade() {
+                w.selection.finish();
+            }
+        });
     }
 
     fn prune(self: &Rc<Self>, all: bool) {

@@ -4,7 +4,7 @@ use super::{Ctx, dialogs, widgets};
 use crate::api::{self, VolumeItem};
 use crate::format;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -20,6 +20,7 @@ pub struct VolumesPage {
     summary: gtk::Label,
     items: RefCell<Vec<VolumeItem>>,
     loaded: Cell<bool>,
+    selection: Rc<super::selection::Selection>,
 }
 
 impl VolumesPage {
@@ -35,6 +36,7 @@ impl VolumesPage {
             .tooltip_text(gettext("More actions"))
             .build();
         header.pack_end(&more);
+        let selection = super::selection::Selection::new(&header, &toolbar);
         let (search_bar, search) =
             widgets::search_bar(&header, &toolbar, &gettext("Search volumes"));
 
@@ -86,8 +88,21 @@ impl VolumesPage {
             summary,
             items: RefCell::new(Vec::new()),
             loaded: Cell::new(false),
+            selection,
         });
         for btn in [&create, &b] {
+            let w = Rc::downgrade(&this);
+            this.selection.connect_changed(move || {
+                if let Some(w) = w.upgrade() {
+                    w.rebuild();
+                }
+            });
+            let w = Rc::downgrade(&this);
+            this.selection.delete.connect_clicked(move |_| {
+                if let Some(w) = w.upgrade() {
+                    w.delete_selected();
+                }
+            });
             let w = Rc::downgrade(&this);
             btn.connect_clicked(move |_| {
                 if let Some(w) = w.upgrade() {
@@ -144,6 +159,7 @@ impl VolumesPage {
             move |items| {
                 if let Some(w) = w.upgrade() {
                     w.loaded.set(true);
+                    w.selection.retain(|n| items.iter().any(|v| v.name == n));
                     *w.items.borrow_mut() = items;
                     w.rebuild();
                 }
@@ -174,6 +190,7 @@ impl VolumesPage {
             .map(|s| s.to_string())
             .unwrap_or_default();
         let mut n = 0;
+        self.selection.begin();
         for v in items.iter().filter(|v| match f.as_str() {
             "used" => !v.used_by.is_empty(),
             "unused" => v.used_by.is_empty(),
@@ -201,6 +218,11 @@ impl VolumesPage {
             let row = widgets::plain_row(&display, &sub);
             row.set_tooltip_text(Some(&format!("{}\n{}", v.name, v.mountpoint)));
             row.add_prefix(&gtk::Image::from_icon_name("volume-symbolic"));
+            if self.selection.active() {
+                let check = self.selection.check(&v.name);
+                row.add_prefix(&check);
+                row.set_activatable_widget(Some(&check));
+            }
             if v.used_by.is_empty() {
                 row.add_suffix(&widgets::chip(&gettext("Unused"), Some("chip-neutral")));
             } else {
@@ -281,6 +303,67 @@ impl VolumesPage {
                 "No volumes match the current filters",
             )));
         }
+    }
+
+    fn delete_selected(self: &Rc<Self>) {
+        let selected = self.selection.ids();
+        if selected.is_empty() {
+            return;
+        }
+        // Volumes used by containers cannot be deleted: leave them out.
+        let names: Vec<String> = self
+            .items
+            .borrow()
+            .iter()
+            .filter(|v| v.used_by.is_empty() && selected.contains(&v.name))
+            .map(|v| v.name.clone())
+            .collect();
+        let kept = selected.len() - names.len();
+        let w = Rc::downgrade(self);
+        let ctx = self.ctx.clone();
+        glib::spawn_future_local(async move {
+            let n = names.len();
+            let mut body = ngettext(
+                "{} volume and all its data will be deleted.",
+                "{} volumes and all their data will be deleted.",
+                n as u32,
+            )
+            .replace("{}", &n.to_string());
+            if kept > 0 {
+                body.push(' ');
+                body.push_str(
+                    &ngettext(
+                        "{} volume used by containers will be kept.",
+                        "{} volumes used by containers will be kept.",
+                        kept as u32,
+                    )
+                    .replace("{}", &kept.to_string()),
+                );
+            }
+            if !ctx
+                .confirm(&gettext("Delete Volumes?"), &body, &gettext("Delete"), true)
+                .await
+            {
+                return;
+            }
+            ctx.act(
+                gettext("Cannot delete some volumes"),
+                async move {
+                    let results =
+                        futures_util::future::join_all(names.into_iter().map(api::remove_volume))
+                            .await;
+                    results.into_iter().collect::<anyhow::Result<Vec<_>>>()?;
+                    Ok(())
+                },
+                Some(
+                    ngettext("{} volume deleted", "{} volumes deleted", n as u32)
+                        .replace("{}", &n.to_string()),
+                ),
+            );
+            if let Some(w) = w.upgrade() {
+                w.selection.finish();
+            }
+        });
     }
 
     fn create(self: &Rc<Self>) {
