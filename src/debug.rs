@@ -25,6 +25,8 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
     // their opening transition. Show every state change at once instead.
     if let Some(settings) = gtk::Settings::default() {
         settings.set_gtk_enable_animations(false);
+        // GNOME's default window buttons (Broadway shows all three).
+        settings.set_gtk_decoration_layout(Some("appmenu:close"));
     }
     let cmds: Vec<String> = script
         .split(';')
@@ -129,6 +131,31 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         }
                         None => eprintln!("baleine: no button “{arg}”"),
                     }
+                }
+                // measure:<px>: list visible widgets wider than px at minimum.
+                "measure" => {
+                    let limit: i32 = arg.parse().unwrap_or(360);
+                    fn walk(w: &gtk::Widget, limit: i32, depth: usize) {
+                        if !w.is_visible() {
+                            return;
+                        }
+                        let (min, _, _, _) = w.measure(gtk::Orientation::Horizontal, -1);
+                        if min > limit {
+                            eprintln!(
+                                "baleine: {}{} {} min={min} width={}",
+                                " ".repeat(depth),
+                                w.type_().name(),
+                                w.css_classes().join("."),
+                                w.width()
+                            );
+                            let mut c = w.first_child();
+                            while let Some(x) = c {
+                                walk(&x, limit, depth + 1);
+                                c = x.next_sibling();
+                            }
+                        }
+                    }
+                    walk(window.upcast_ref(), limit, 0);
                 }
                 "tab" => {
                     if let Some(stack) = find_last(&window.clone().upcast(), &|w| {

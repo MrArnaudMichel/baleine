@@ -55,15 +55,16 @@ impl ImagesPage {
             .tooltip_text(gettext("More actions"))
             .build();
         header.pack_end(&more);
-        let selection = super::selection::Selection::new(&header, &toolbar);
-        header.pack_end(&widgets::sort_button(
+        let selection = super::selection::Selection::new(&ctx, &header, &toolbar);
+        let sort = widgets::sort_button(
             &[
                 (gettext("Newest First"), "created"),
                 (gettext("Name"), "name"),
                 (gettext("Size"), "size"),
             ],
             "img.sort",
-        ));
+        );
+        header.pack_end(&sort);
         let (search_bar, search) =
             widgets::search_bar(&header, &toolbar, &gettext("Search images"));
 
@@ -111,6 +112,7 @@ impl ImagesPage {
         eb.append(&b1);
         eb.append(&b2);
         empty.set_child(Some(&eb));
+        widgets::stack_on_narrow(&ctx, &eb);
 
         let stack = gtk::Stack::new();
         stack.add_named(&widgets::spinner_page(), Some("loading"));
@@ -118,6 +120,7 @@ impl ImagesPage {
         stack.add_named(&widgets::page_body(&body), Some("list"));
         toolbar.set_content(Some(&stack));
 
+        widgets::narrow_header(&ctx, &header, &[sort.clone().upcast()]);
         let this = Rc::new(Self {
             page,
             search_bar,
@@ -144,6 +147,21 @@ impl ImagesPage {
             Some(glib::VariantTy::STRING),
             &crate::config::get().image_sort.to_variant(),
         );
+        {
+            let w = Rc::downgrade(&this);
+            let (pull, cards) = (pull.clone(), cards.clone());
+            ctx.on_layout(move |l| {
+                let Some(w) = w.upgrade() else { return false };
+                let narrow = l >= super::Layout::Narrow;
+                widgets::compact(&pull, narrow);
+                cards.set_visible(!narrow);
+                // Before the first load, the list shows its spinner.
+                if w.loaded.get() {
+                    w.rebuild();
+                }
+                true
+            });
+        }
         let w = Rc::downgrade(&this);
         this.selection.connect_changed(move || {
             if let Some(w) = w.upgrade() {
@@ -282,7 +300,8 @@ impl ImagesPage {
             _ => items.sort_by_key(|i| std::cmp::Reverse(i.created)),
         }
         let fingerprint = format!(
-            "{}|{:?}|{}|{}|{:?}|{:?}",
+            "{}|{}|{:?}|{}|{}|{:?}|{:?}",
+            self.narrow(),
             self.selection.state(),
             self.updates
                 .borrow()
@@ -353,9 +372,19 @@ impl ImagesPage {
         }
     }
 
+    fn narrow(&self) -> bool {
+        self.ctx.layout() >= super::Layout::Narrow
+    }
+
     fn image_row(self: &Rc<Self>, img: &Image) -> adw::ActionRow {
+        let narrow = self.narrow();
         let row = widgets::plain_row(
-            &img.repo,
+            // Phones: the tag joins the name instead of a chip.
+            &if narrow && !img.dangling {
+                img.reference()
+            } else {
+                img.repo.clone()
+            },
             &format!(
                 "{}  ·  {}  ·  {}",
                 format::short_id(&img.id),
@@ -371,15 +400,17 @@ impl ImagesPage {
             row.add_prefix(&check);
             row.set_activatable_widget(Some(&check));
         }
-        row.add_suffix(&widgets::chip(
-            &img.tag,
-            Some(if img.dangling {
-                "chip-warning"
-            } else {
-                "chip-neutral"
-            }),
-        ));
-        if img.in_use {
+        if !narrow {
+            row.add_suffix(&widgets::chip(
+                &img.tag,
+                Some(if img.dangling {
+                    "chip-warning"
+                } else {
+                    "chip-neutral"
+                }),
+            ));
+        }
+        if img.in_use && !narrow {
             row.add_suffix(&widgets::chip(&gettext("In use"), Some("chip-success")));
         }
         if self.updates.borrow().get(&img.reference()) == Some(&true) {
@@ -411,17 +442,34 @@ impl ImagesPage {
         let ctx = self.ctx.clone();
         let r = img.reference();
         run.connect_clicked(move |_| super::run_dialog::open(&ctx, Some(r.clone())));
-        row.add_suffix(&run);
+        if !narrow {
+            row.add_suffix(&run);
+        }
 
         let (menu, group) = image_menu(&self.ctx, img);
+        if narrow {
+            // The buttons of the row move to its menu on phones.
+            let s = gio::Menu::new();
+            s.append(Some(&gettext("Run…")), Some("i.run"));
+            s.append(Some(&gettext("Delete")), Some("i.delete"));
+            menu.prepend_section(None, &s);
+            let (ctx, r) = (self.ctx.clone(), img.reference());
+            widgets::add_action(&group, "run", move || {
+                super::run_dialog::open(&ctx, Some(r.clone()))
+            });
+            let (ctx, im) = (self.ctx.clone(), img.clone());
+            widgets::add_action(&group, "delete", move || delete_image(&ctx, &im, None));
+        }
         row.insert_action_group("i", Some(&group));
         row.add_suffix(&widgets::menu_button(&menu, &gettext("More actions")));
 
-        let delete = widgets::icon_button("user-trash-symbolic", &gettext("Delete"));
-        let ctx = self.ctx.clone();
-        let im = img.clone();
-        delete.connect_clicked(move |_| delete_image(&ctx, &im, None));
-        row.add_suffix(&delete);
+        if !narrow {
+            let delete = widgets::icon_button("user-trash-symbolic", &gettext("Delete"));
+            let ctx = self.ctx.clone();
+            let im = img.clone();
+            delete.connect_clicked(move |_| delete_image(&ctx, &im, None));
+            row.add_suffix(&delete);
+        }
 
         if !selecting {
             let ctx = self.ctx.clone();

@@ -181,16 +181,36 @@ impl ContainerDetails {
         // Narrow windows: move the switcher to the bottom.
         let bottom = adw::ViewSwitcherBar::builder().stack(&stack).build();
         toolbar.add_bottom_bar(&bottom);
-        let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-            adw::BreakpointConditionLengthType::MaxWidth,
-            720.0,
-            adw::LengthUnit::Sp,
-        ));
-        bp.add_setter(&switcher, "visible", Some(&false.to_value()));
-        bp.add_setter(&bottom, "reveal", Some(&true.to_value()));
-        bp.add_setter(&image_button, "visible", Some(&false.to_value()));
-        bp.add_setter(&ports_box, "visible", Some(&false.to_value()));
-        ctx.window.add_breakpoint(bp);
+        {
+            let switcher = switcher.downgrade();
+            let bottom = bottom.downgrade();
+            let image_button = image_button.downgrade();
+            let ports_box = ports_box.downgrade();
+            let pause = pause.downgrade();
+            let toggle = toggle.downgrade();
+            ctx.on_layout(move |l| {
+                let (Some(switcher), Some(bottom), Some(image_button), Some(ports_box), Some(pause), Some(toggle)) = (
+                    switcher.upgrade(),
+                    bottom.upgrade(),
+                    image_button.upgrade(),
+                    ports_box.upgrade(),
+                    pause.upgrade(),
+                    toggle.upgrade(),
+                ) else {
+                    return false;
+                };
+                let medium = l >= super::Layout::Medium;
+                switcher.set_visible(!medium);
+                bottom.set_reveal(medium);
+                image_button.set_visible(!medium);
+                ports_box.set_visible(!medium);
+                // Phones: fewer buttons in the strip (Pause stays in the
+                // shortcuts), and Start/Stop without its label.
+                pause.set_visible(l < super::Layout::Narrow);
+                widgets::compact(&toggle, l >= super::Layout::Narrow);
+                true
+            });
+        }
 
         let this = Rc::new(Self {
             page,

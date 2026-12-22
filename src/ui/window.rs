@@ -350,13 +350,32 @@ impl Window {
         toasts.set_child(Some(&split));
         window.set_content(Some(&toasts));
 
-        let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
-            adw::BreakpointConditionLengthType::MaxWidth,
-            640.0,
-            adw::LengthUnit::Sp,
-        ));
-        bp.add_setter(&split, "collapsed", Some(&true.to_value()));
-        window.add_breakpoint(bp);
+        // Only one breakpoint applies at a time (the last added that
+        // matches): each sets the whole layout, and pages follow it through
+        // Ctx::on_layout instead of adding breakpoints of their own.
+        for (width, layout) in [
+            (720.0, super::Layout::Medium),
+            (640.0, super::Layout::Compact),
+            (500.0, super::Layout::Narrow),
+        ] {
+            let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+                adw::BreakpointConditionLengthType::MaxWidth,
+                width,
+                adw::LengthUnit::Sp,
+            ));
+            if layout >= super::Layout::Compact {
+                bp.add_setter(&split, "collapsed", Some(&true.to_value()));
+            }
+            let c = ctx.clone();
+            bp.connect_apply(move |_| c.set_layout(layout));
+            let c = ctx.clone();
+            bp.connect_unapply(move |_| {
+                if c.layout() == layout {
+                    c.set_layout(super::Layout::Wide);
+                }
+            });
+            window.add_breakpoint(bp);
+        }
 
         // ── Pages ──
         let pages = Pages {

@@ -19,7 +19,11 @@ pub struct Selection {
 }
 
 impl Selection {
-    pub fn new(header: &adw::HeaderBar, toolbar: &adw::ToolbarView) -> Rc<Self> {
+    pub fn new(
+        ctx: &super::Ctx,
+        header: &adw::HeaderBar,
+        toolbar: &adw::ToolbarView,
+    ) -> Rc<Self> {
         let toggle = gtk::ToggleButton::builder()
             .icon_name("selection-mode-symbolic")
             .tooltip_text(gettext("Select"))
@@ -28,7 +32,8 @@ impl Selection {
         let bar = gtk::ActionBar::new();
         bar.set_revealed(false);
         let label = gtk::Label::new(None);
-        let all = gtk::Button::with_label(&gettext("Select All"));
+        let all = super::widgets::labeled_button("edit-select-all-symbolic", &gettext("Select All"));
+        all.set_tooltip_text(Some(&gettext("Select All")));
         let delete = super::widgets::labeled_button("user-trash-symbolic", &gettext("Delete"));
         delete.add_css_class("destructive-action");
         delete.set_tooltip_text(Some(&gettext("Delete the selected items")));
@@ -56,6 +61,16 @@ impl Selection {
             }
         });
         toolbar.add_controller(keys);
+        // Phones: icon-only buttons (even hidden, the bar takes their width).
+        let buttons = [all.downgrade(), delete.downgrade()];
+        ctx.on_layout(move |l| {
+            let mut alive = false;
+            for b in buttons.iter().filter_map(|b| b.upgrade()) {
+                super::widgets::compact(&b, l >= super::Layout::Narrow);
+                alive = true;
+            }
+            alive
+        });
         let this = Rc::new(Self {
             toggle,
             bar,

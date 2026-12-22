@@ -33,7 +33,7 @@ impl NetworksPage {
             .tooltip_text(gettext("More actions"))
             .build();
         header.pack_end(&more);
-        let selection = super::selection::Selection::new(&header, &toolbar);
+        let selection = super::selection::Selection::new(&ctx, &header, &toolbar);
         let (search_bar, search) =
             widgets::search_bar(&header, &toolbar, &gettext("Search networks"));
 
@@ -45,6 +45,7 @@ impl NetworksPage {
         stack.add_named(&widgets::page_body(&body), Some("list"));
         toolbar.set_content(Some(&stack));
 
+        widgets::narrow_header(&ctx, &header, &[]);
         let this = Rc::new(Self {
             page,
             search_bar,
@@ -56,6 +57,18 @@ impl NetworksPage {
             loaded: Cell::new(false),
             selection,
         });
+        {
+            let w = Rc::downgrade(&this);
+            let create = create.clone();
+            ctx.on_layout(move |l| {
+                let Some(w) = w.upgrade() else { return false };
+                widgets::compact(&create, l >= super::Layout::Narrow);
+                if w.loaded.get() {
+                    w.rebuild();
+                }
+                true
+            });
+        }
         let w = Rc::downgrade(&this);
         this.selection.connect_changed(move || {
             if let Some(w) = w.upgrade() {
@@ -254,17 +267,26 @@ impl NetworksPage {
                 row.add_prefix(&self.selection.check(&n.id));
             }
             row.add_prefix(&gtk::Image::from_icon_name("network-symbolic"));
-            if n.is_builtin() {
-                row.add_suffix(&widgets::chip(&gettext("System"), Some("chip-neutral")));
+            let narrow = self.ctx.layout() >= super::Layout::Narrow;
+            let count = ngettext("{} container", "{} containers", n.containers.len() as u32)
+                .replace("{}", &n.containers.len().to_string());
+            if narrow {
+                // Phones: the chips move into the subtitle.
+                sub.push(count.clone());
+                row.set_subtitle(&sub.join("  ·  "));
+            } else {
+                if n.is_builtin() {
+                    row.add_suffix(&widgets::chip(&gettext("System"), Some("chip-neutral")));
+                }
+                row.add_suffix(&widgets::chip(
+                    &count,
+                    Some(if n.containers.is_empty() {
+                        "chip-neutral"
+                    } else {
+                        "chip-success"
+                    }),
+                ));
             }
-            row.add_suffix(&widgets::chip(
-                &gettext("{} containers").replace("{}", &n.containers.len().to_string()),
-                Some(if n.containers.is_empty() {
-                    "chip-neutral"
-                } else {
-                    "chip-success"
-                }),
-            ));
             let connect =
                 widgets::icon_button("list-add-symbolic", &gettext("Connect a container"));
             let w = Rc::downgrade(self);
@@ -283,7 +305,9 @@ impl NetworksPage {
             inspect.connect_clicked(move |_| {
                 dialogs::show_inspect(&ctx, name.clone(), api::inspect_network_json(id.clone()))
             });
-            row.add_suffix(&inspect);
+            if !narrow {
+                row.add_suffix(&inspect);
+            }
             if !n.is_builtin() {
                 let delete = widgets::icon_button("user-trash-symbolic", &gettext("Delete"));
                 let ctx = self.ctx.clone();

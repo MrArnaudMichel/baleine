@@ -315,3 +315,56 @@ pub fn shortcut(controller: &gtk::ShortcutController, accel: &str, f: impl Fn() 
     });
     controller.add_shortcut(gtk::Shortcut::new(Some(trigger), Some(action)));
 }
+
+/// Show only the icon of a [`labeled_button`] (`compact`), or icon and
+/// label. The label is hidden, not removed, so code changing it still works.
+pub fn compact(button: &gtk::Button, compact: bool) {
+    let Some(content) = button.child().and_downcast::<adw::ButtonContent>() else {
+        return;
+    };
+    fn labels(w: &gtk::Widget, visible: bool) {
+        let mut child = w.first_child();
+        while let Some(c) = child {
+            if c.is::<gtk::Label>() {
+                c.set_visible(visible);
+            } else {
+                labels(&c, visible);
+            }
+            child = c.next_sibling();
+        }
+    }
+    labels(content.upcast_ref(), !compact);
+    if compact && button.tooltip_text().is_none() {
+        button.set_tooltip_text(Some(&content.label().replace('_', "")));
+    }
+}
+
+/// On phones, hide the page title and less used header buttons, so that the
+/// header bar fits in 360 px.
+pub fn narrow_header(ctx: &super::Ctx, header: &adw::HeaderBar, hide: &[gtk::Widget]) {
+    let header = header.downgrade();
+    let hide: Vec<_> = hide.iter().map(|w| w.downgrade()).collect();
+    ctx.on_layout(move |l| {
+        let Some(header) = header.upgrade() else { return false };
+        let narrow = l >= super::Layout::Narrow;
+        header.set_show_title(!narrow);
+        for w in hide.iter().filter_map(|w| w.upgrade()) {
+            w.set_visible(!narrow);
+        }
+        true
+    });
+}
+
+/// Lay `b` out vertically on phones (buttons side by side do not fit).
+pub fn stack_on_narrow(ctx: &super::Ctx, b: &gtk::Box) {
+    let b = b.downgrade();
+    ctx.on_layout(move |l| {
+        let Some(b) = b.upgrade() else { return false };
+        b.set_orientation(if l >= super::Layout::Narrow {
+            gtk::Orientation::Vertical
+        } else {
+            gtk::Orientation::Horizontal
+        });
+        true
+    });
+}

@@ -43,6 +43,17 @@ impl EnginePage {
             controls.append(b);
         }
         info_group.set_header_suffix(Some(&controls));
+        {
+            let buttons = [start.downgrade(), stop.downgrade(), reconnect.downgrade()];
+            ctx.on_layout(move |l| {
+                let mut alive = false;
+                for b in buttons.iter().filter_map(|b| b.upgrade()) {
+                    widgets::compact(&b, l >= super::Layout::Narrow);
+                    alive = true;
+                }
+                alive
+            });
+        }
         prefs.add(&info_group);
 
         let disk_group = adw::PreferencesGroup::builder()
@@ -79,6 +90,7 @@ impl EnginePage {
         prefs.add(&events_group);
         toolbar.set_content(Some(&prefs));
 
+        widgets::narrow_header(&ctx, &header, &[]);
         let this = Rc::new(Self {
             page,
             ctx: ctx.clone(),

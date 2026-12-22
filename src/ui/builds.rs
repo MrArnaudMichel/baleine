@@ -58,6 +58,7 @@ impl BuildsPage {
         stack.add_named(&widgets::page_body(&body), Some("list"));
         toolbar.set_content(Some(&stack));
 
+        widgets::narrow_header(&ctx, &header, &[]);
         let this = Rc::new(Self {
             page,
             ctx: ctx.clone(),

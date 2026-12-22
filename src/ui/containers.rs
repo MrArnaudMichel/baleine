@@ -57,7 +57,7 @@ impl ContainersPage {
             .tooltip_text(gettext("Select"))
             .build();
         header.pack_end(&select_toggle);
-        header.pack_end(&sort_button(
+        let sort = sort_button(
             &[
                 (gettext("Newest First"), "created"),
                 (gettext("Name"), "name"),
@@ -65,7 +65,8 @@ impl ContainersPage {
                 (gettext("CPU Usage"), "cpu"),
             ],
             "containers.sort",
-        ));
+        );
+        header.pack_end(&sort);
 
         // Usage cards
         let cards = widgets::hbox(12);
@@ -122,6 +123,7 @@ impl ContainersPage {
         empty_box.append(&b1);
         empty_box.append(&b2);
         empty.set_child(Some(&empty_box));
+        widgets::stack_on_narrow(&ctx, &empty_box);
 
         let stack = gtk::Stack::new();
         stack.add_named(&widgets::spinner_page(), Some("loading"));
@@ -142,8 +144,20 @@ impl ContainersPage {
         action_bar.pack_end(&bulk_delete);
         action_bar.pack_end(&bulk_stop);
         action_bar.pack_end(&bulk_start);
+        {
+            let buttons = [bulk_start.downgrade(), bulk_stop.downgrade(), bulk_delete.downgrade()];
+            ctx.on_layout(move |l| {
+                let mut alive = false;
+                for b in buttons.iter().filter_map(|b| b.upgrade()) {
+                    widgets::compact(&b, l >= super::Layout::Narrow);
+                    alive = true;
+                }
+                alive
+            });
+        }
         toolbar.add_bottom_bar(&action_bar);
 
+        widgets::narrow_header(&ctx, &header, &[sort.clone().upcast()]);
         let this = Rc::new(Self {
             page,
             search_bar,
@@ -175,6 +189,28 @@ impl ContainersPage {
         this.page
             .insert_action_group("containers", Some(&this.sort_actions()));
 
+        // Phones: no summary cards nor counts, and an icon-only Run button.
+        {
+            let w = Rc::downgrade(&this);
+            let (run, summary, only_label) = (run.clone(), this.summary.clone(), only_label.clone());
+            ctx.on_layout(move |l| {
+                let Some(w) = w.upgrade() else { return false };
+                let narrow = l >= super::Layout::Narrow;
+                widgets::compact(&run, narrow);
+                summary.set_visible(!narrow);
+                only_label.set_label(&if narrow {
+                    gettext("Running only")
+                } else {
+                    gettext("Only show running containers")
+                });
+                w.cards.set_visible(!narrow && crate::config::get().show_charts);
+                // Before the first load, the list shows its spinner.
+                if w.loaded.get() {
+                    w.rebuild();
+                }
+                true
+            });
+        }
         let w = Rc::downgrade(&this);
         this.search.connect_search_changed(move |_| {
             if let Some(w) = w.upgrade() {
@@ -343,7 +379,8 @@ impl ContainersPage {
     fn fingerprint(&self, visible: &[Container], total: usize) -> String {
         use std::fmt::Write;
         let mut f = format!(
-            "{total}|{:?}|{}|{}|{:?}|",
+            "{total}|{:?}|{:?}|{}|{}|{:?}|",
+            self.ctx.layout() >= super::Layout::Narrow,
             self.pods
                 .borrow()
                 .iter()
@@ -371,6 +408,10 @@ impl ContainersPage {
             );
         }
         f
+    }
+
+    fn narrow(&self) -> bool {
+        self.ctx.layout() >= super::Layout::Narrow
     }
 
     fn rebuild(self: &Rc<Self>) {
@@ -482,16 +523,19 @@ impl ContainersPage {
                 api::PodAction::Start
             },
         )];
-        buttons.push((
-            "view-refresh-symbolic",
-            gettext("Restart pod"),
-            api::PodAction::Restart,
-        ));
-        buttons.push((
-            "user-trash-symbolic",
-            gettext("Delete pod"),
-            api::PodAction::Remove,
-        ));
+        // Phones: only Start/Stop, the rest is on the details of members.
+        if !self.narrow() {
+            buttons.push((
+                "view-refresh-symbolic",
+                gettext("Restart pod"),
+                api::PodAction::Restart,
+            ));
+            buttons.push((
+                "user-trash-symbolic",
+                gettext("Delete pod"),
+                api::PodAction::Remove,
+            ));
+        }
         // ExpanderRow packs suffixes from the end: add them in reverse.
         for (icon, tip, action) in buttons.into_iter().rev() {
             let b = widgets::icon_button(icon, &tip);
@@ -665,8 +709,10 @@ impl ContainersPage {
             open.connect_clicked(move |_| super::compose::open(&ctx, project.clone()));
             row.add_suffix(&open);
         }
-        row.add_suffix(&delete);
-        row.add_suffix(&restart);
+        if !self.narrow() {
+            row.add_suffix(&delete);
+            row.add_suffix(&restart);
+        }
         row.add_suffix(&toggle);
 
         for c in members {
@@ -691,10 +737,16 @@ impl ContainersPage {
             (Some(s), true) => format!("{s}  ·  {}", c.name),
             _ => c.name.clone(),
         };
+        let narrow = self.narrow();
         let row = adw::ActionRow::builder()
             .use_markup(false)
             .title(&title)
-            .subtitle(format!("{}  ·  {}", c.image, format::short_id(&c.id)))
+            // Phones have no room for the status column: it goes below.
+            .subtitle(if narrow {
+                c.status.clone()
+            } else {
+                format!("{}  ·  {}", c.image, format::short_id(&c.id))
+            })
             .activatable(true)
             .subtitle_lines(1)
             .title_lines(1)
@@ -747,9 +799,11 @@ impl ContainersPage {
         if extra > 0 {
             ports_box.append(&widgets::chip(&format!("+{extra}"), Some("chip-neutral")));
         }
-        row.add_suffix(&ports_box);
+        if !narrow {
+            row.add_suffix(&ports_box);
+        }
 
-        if let Some(h) = &c.health {
+        if let Some(h) = c.health.as_ref().filter(|_| !narrow) {
             let class = match h.as_str() {
                 "healthy" => "chip-success",
                 "unhealthy" => "chip-warning",
@@ -763,7 +817,9 @@ impl ContainersPage {
         status.set_xalign(1.0);
         status.set_ellipsize(gtk::pango::EllipsizeMode::End);
         status.set_max_width_chars(22);
-        row.add_suffix(&status);
+        if !narrow {
+            row.add_suffix(&status);
+        }
 
         let cpu = gtk::Label::new(None);
         cpu.add_css_class("numeric");
@@ -779,7 +835,9 @@ impl ContainersPage {
                 .borrow_mut()
                 .insert(c.id.clone(), cpu.clone());
         }
-        row.add_suffix(&cpu);
+        if !narrow {
+            row.add_suffix(&cpu);
+        }
 
         // Start / stop
         let running = c.is_running() || c.is_paused();
@@ -826,7 +884,9 @@ impl ContainersPage {
                 w.delete(cc.clone());
             }
         });
-        row.add_suffix(&delete);
+        if !narrow {
+            row.add_suffix(&delete);
+        }
 
         if !self.selecting.get() {
             let ctx = self.ctx.clone();
@@ -1002,6 +1062,19 @@ impl ContainersPage {
             Some("c.export-compose"),
         );
         menu.append_section(None, &s4);
+        if self.narrow() {
+            // The delete button of the row is hidden on phones.
+            let s5 = gio::Menu::new();
+            s5.append(Some(&gettext("Delete")), Some("c.delete"));
+            menu.append_section(None, &s5);
+            let w = Rc::downgrade(self);
+            let cc = c.clone();
+            widgets::add_action(&group, "delete", move || {
+                if let Some(w) = w.upgrade() {
+                    w.delete(cc.clone());
+                }
+            });
+        }
         {
             let ctx = ctx.clone();
             let id = c.id.clone();

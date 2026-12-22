@@ -226,6 +226,76 @@ impl LogsView {
         bar.append(&save);
         bar.append(&clear);
 
+        // Phones: the bar keeps search, filter, follow and wrap; the other
+        // buttons move to a section of the filter menu.
+        {
+            let group = gtk::gio::SimpleActionGroup::new();
+            for (name, b) in [
+                ("prev", &prev),
+                ("next", &next),
+                ("copy", &copy),
+                ("save", &save),
+                ("clear", &clear),
+            ] {
+                let b = b.downgrade();
+                widgets::add_action(&group, name, move || {
+                    if let Some(b) = b.upgrade() {
+                        b.emit_clicked();
+                    }
+                });
+            }
+            let t = gtk::gio::SimpleAction::new_stateful(
+                "timestamps",
+                None,
+                &timestamps.is_active().to_variant(),
+            );
+            let tb = timestamps.downgrade();
+            t.connect_change_state(move |_, v| {
+                if let (Some(b), Some(on)) = (tb.upgrade(), v.and_then(|v| v.get::<bool>())) {
+                    b.set_active(on);
+                }
+            });
+            let ta = t.clone();
+            timestamps.connect_toggled(move |b| ta.set_state(&b.is_active().to_variant()));
+            group.add_action(&t);
+            widget.insert_action_group("logsbar", Some(&group));
+
+            let section = gtk::gio::Menu::new();
+            section.append(Some(&gettext("Previous Match")), Some("logsbar.prev"));
+            section.append(Some(&gettext("Next Match")), Some("logsbar.next"));
+            section.append(Some(&gettext("Show Timestamps")), Some("logsbar.timestamps"));
+            section.append(Some(&gettext("Copy Shown Lines")), Some("logsbar.copy"));
+            section.append(Some(&gettext("Save Shown Lines…")), Some("logsbar.save"));
+            section.append(Some(&gettext("Clear View")), Some("logsbar.clear"));
+            let hidden: Vec<gtk::Widget> = vec![
+                prev.clone().upcast(),
+                next.clone().upcast(),
+                timestamps.clone().upcast(),
+                copy.clone().upcast(),
+                save.clone().upcast(),
+                clear.clone().upcast(),
+            ];
+            let hidden: Vec<_> = hidden.iter().map(|w| w.downgrade()).collect();
+            let menu = filter_menu.downgrade();
+            let shown = Cell::new(false);
+            ctx.on_layout(move |l| {
+                let Some(menu) = menu.upgrade() else { return false };
+                let narrow = l >= super::Layout::Narrow;
+                for w in hidden.iter().filter_map(|w| w.upgrade()) {
+                    w.set_visible(!narrow);
+                }
+                if narrow != shown.get() {
+                    if narrow {
+                        menu.append_section(Some(&gettext("Actions")), &section);
+                    } else {
+                        menu.remove(menu.n_items() - 1);
+                    }
+                    shown.set(narrow);
+                }
+                true
+            });
+        }
+
         let (scroller, view) = widgets::console();
         view.set_wrap_mode(if s.log_wrap {
             gtk::WrapMode::WordChar

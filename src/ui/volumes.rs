@@ -36,7 +36,7 @@ impl VolumesPage {
             .tooltip_text(gettext("More actions"))
             .build();
         header.pack_end(&more);
-        let selection = super::selection::Selection::new(&header, &toolbar);
+        let selection = super::selection::Selection::new(&ctx, &header, &toolbar);
         let (search_bar, search) =
             widgets::search_bar(&header, &toolbar, &gettext("Search volumes"));
 
@@ -77,6 +77,7 @@ impl VolumesPage {
         stack.add_named(&widgets::page_body(&body), Some("list"));
         toolbar.set_content(Some(&stack));
 
+        widgets::narrow_header(&ctx, &header, &[]);
         let this = Rc::new(Self {
             page,
             search_bar,
@@ -91,7 +92,21 @@ impl VolumesPage {
             selection,
         });
         for btn in [&create, &b] {
+            {
             let w = Rc::downgrade(&this);
+            let create = create.clone();
+            ctx.on_layout(move |l| {
+                let Some(w) = w.upgrade() else { return false };
+                let narrow = l >= super::Layout::Narrow;
+                widgets::compact(&create, narrow);
+                w.summary.set_visible(!narrow);
+                if w.loaded.get() {
+                    w.rebuild();
+                }
+                true
+            });
+        }
+        let w = Rc::downgrade(&this);
             this.selection.connect_changed(move || {
                 if let Some(w) = w.upgrade() {
                     w.rebuild();
@@ -223,7 +238,15 @@ impl VolumesPage {
                 row.add_prefix(&check);
                 row.set_activatable_widget(Some(&check));
             }
-            if v.used_by.is_empty() {
+            let narrow = self.ctx.layout() >= super::Layout::Narrow;
+            if narrow {
+                // Phones: no chips; whether it is used goes in the subtitle.
+                row.set_subtitle(&if v.used_by.is_empty() {
+                    gettext("Unused")
+                } else {
+                    gettext("Used by {}").replace("{}", &v.used_by.join(", "))
+                });
+            } else if v.used_by.is_empty() {
                 row.add_suffix(&widgets::chip(&gettext("Unused"), Some("chip-neutral")));
             } else {
                 let c = widgets::chip(&v.used_by.join(", "), Some("chip-success"));
@@ -246,6 +269,11 @@ impl VolumesPage {
             info.append(Some(&gettext("Copy Name")), Some("v.copy"));
             info.append(Some(&gettext("Copy Mount Point")), Some("v.copy-path"));
             menu.append_section(None, &info);
+            if narrow {
+                let s = gio::Menu::new();
+                s.append(Some(&gettext("Delete")), Some("v.delete"));
+                menu.append_section(None, &s);
+            }
             let group = gio::SimpleActionGroup::new();
             for (action, f) in [
                 ("browse", browse as fn(&Rc<Ctx>, String)),
@@ -295,7 +323,12 @@ impl VolumesPage {
                     }
                 });
             });
-            row.add_suffix(&delete);
+            if narrow {
+                let d = delete.clone();
+                widgets::add_action(&group, "delete", move || d.emit_clicked());
+            } else {
+                row.add_suffix(&delete);
+            }
             self.list.append(&row);
         }
         if n == 0 {

@@ -59,11 +59,51 @@ pub struct Ctx {
     pub tasks: Rc<tasks::TaskList>,
     /// Resource usage of the containers over the last hour.
     pub history: Rc<history::UsageHistory>,
+    /// Window width class, see [`Layout`].
+    layout: Cell<Layout>,
+    layout_listeners: RefCell<Vec<Box<dyn Fn(Layout) -> bool>>>,
     /// Detail pages pushed on the navigation stack, kept alive while present.
     alive: RefCell<Vec<(adw::NavigationPage, Rc<dyn std::any::Any>)>>,
 }
 
+/// How much room the window has, from its breakpoints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Layout {
+    Wide,
+    /// At most 720 sp: tabs move to the bottom.
+    Medium,
+    /// At most 640 sp: the sidebar folds.
+    Compact,
+    /// At most 500 sp (phones): secondary content hides, buttons lose
+    /// their labels.
+    Narrow,
+}
+
 impl Ctx {
+    pub fn layout(&self) -> Layout {
+        self.layout.get()
+    }
+
+    /// Call `f` with the layout now and whenever it changes, while it
+    /// returns true (return false once its widgets are gone).
+    pub fn on_layout(&self, f: impl Fn(Layout) -> bool + 'static) {
+        if f(self.layout.get()) {
+            self.layout_listeners.borrow_mut().push(Box::new(f));
+        }
+    }
+
+    pub fn set_layout(&self, l: Layout) {
+        if self.layout.replace(l) != l {
+            // Listeners may add listeners: call them outside the borrow.
+            let listeners = std::mem::take(&mut *self.layout_listeners.borrow_mut());
+            let kept: Vec<_> = listeners.into_iter().filter(|f| f(l)).collect();
+            let mut current = self.layout_listeners.borrow_mut();
+            let added = std::mem::take(&mut *current);
+            *current = kept;
+            current.extend(added);
+        }
+    }
+
     pub fn new(
         window: adw::ApplicationWindow,
         toasts: adw::ToastOverlay,
@@ -83,6 +123,8 @@ impl Ctx {
             engine_control: RefCell::new(None),
             tasks: tasks::TaskList::new(),
             history: Default::default(),
+            layout: Cell::new(Layout::Wide),
+            layout_listeners: RefCell::new(Vec::new()),
             alive: RefCell::new(Vec::new()),
         });
         let weak = Rc::downgrade(&ctx);
