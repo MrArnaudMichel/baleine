@@ -284,3 +284,21 @@ pub fn plain_row(title: &str, subtitle: &str) -> adw::ActionRow {
     row.set_subtitle(subtitle);
     row
 }
+
+/// A header bar button with a menu of radio items for the stateful string
+/// action `action` (for example "containers.sort").
+pub fn sort_button(choices: &[(String, &str)], action: &str) -> gtk::MenuButton {
+    let menu = gio::Menu::new();
+    for (label, value) in choices {
+        let item = gio::MenuItem::new(Some(label), None);
+        item.set_action_and_target_value(Some(action), Some(&value.to_variant()));
+        menu.append_item(&item);
+    }
+    let section = gio::Menu::new();
+    section.append_section(Some(&gettextrs::gettext("Sort By")), &menu);
+    gtk::MenuButton::builder()
+        .icon_name("view-sort-descending-symbolic")
+        .menu_model(&section)
+        .tooltip_text(gettextrs::gettext("Sort"))
+        .build()
+}

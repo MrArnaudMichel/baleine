@@ -731,10 +731,11 @@ impl Window {
         }
     }
 
-    /// Ping the engine periodically to notice when it goes away.
+    /// Ping the engine now and then to notice when it goes away. The event
+    /// stream breaking usually tells first; this is only a safety net.
     fn start_health_check(self: &Rc<Self>) {
         let w = Rc::downgrade(self);
-        glib::timeout_add_local(std::time::Duration::from_secs(5), move || {
+        glib::timeout_add_local(std::time::Duration::from_secs(30), move || {
             let Some(w) = w.upgrade() else {
                 return glib::ControlFlow::Break;
             };

@@ -23,6 +23,7 @@ pub struct ImagesPage {
     unused_value: gtk::Label,
     items: RefCell<Vec<Image>>,
     loaded: Cell<bool>,
+    rendered: RefCell<String>,
 }
 
 impl ImagesPage {
@@ -49,6 +50,14 @@ impl ImagesPage {
             .tooltip_text(gettext("More actions"))
             .build();
         header.pack_end(&more);
+        header.pack_end(&widgets::sort_button(
+            &[
+                (gettext("Newest First"), "created"),
+                (gettext("Name"), "name"),
+                (gettext("Size"), "size"),
+            ],
+            "img.sort",
+        ));
         let (search_bar, search) =
             widgets::search_bar(&header, &toolbar, &gettext("Search images"));
 
@@ -116,9 +125,27 @@ impl ImagesPage {
             unused_value,
             items: RefCell::new(Vec::new()),
             loaded: Cell::new(false),
+            rendered: RefCell::new(String::new()),
         });
 
         let group = gio::SimpleActionGroup::new();
+        let sort = gio::SimpleAction::new_stateful(
+            "sort",
+            Some(glib::VariantTy::STRING),
+            &crate::config::get().image_sort.to_variant(),
+        );
+        let w = Rc::downgrade(&this);
+        sort.connect_activate(move |a, v| {
+            let Some(v) = v.and_then(|v| v.get::<String>()) else {
+                return;
+            };
+            a.set_state(&v.to_variant());
+            crate::config::update(|s| s.image_sort = v);
+            if let Some(w) = w.upgrade() {
+                w.rebuild();
+            }
+        });
+        group.add_action(&sort);
         let w = Rc::downgrade(&this);
         widgets::add_action(&group, "load", move || {
             if let Some(w) = w.upgrade() {
@@ -184,7 +211,26 @@ impl ImagesPage {
     }
 
     fn rebuild(self: &Rc<Self>) {
-        let items = self.items.borrow().clone();
+        let mut items = self.items.borrow().clone();
+        match crate::config::get().image_sort.as_str() {
+            "name" => items.sort_by_key(|i| (i.repo.to_lowercase(), i.tag.clone())),
+            "size" => items.sort_by_key(|i| std::cmp::Reverse(i.size)),
+            _ => items.sort_by_key(|i| std::cmp::Reverse(i.created)),
+        }
+        let fingerprint = format!(
+            "{}|{}|{:?}|{:?}",
+            self.search.text(),
+            self.filter.active_name().unwrap_or_default(),
+            crate::config::get().image_sort,
+            items
+                .iter()
+                .map(|i| (&i.id, &i.repo, &i.tag, i.in_use, i.size, i.created))
+                .collect::<Vec<_>>()
+        );
+        if *self.rendered.borrow() == fingerprint && self.list.first_child().is_some() {
+            return;
+        }
+        *self.rendered.borrow_mut() = fingerprint;
         widgets::clear_list(&self.list);
         // Summary (count each image id once)
         let mut seen = HashSet::new();

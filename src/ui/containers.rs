@@ -9,6 +9,7 @@ use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
+use widgets::sort_button;
 
 pub struct ContainersPage {
     pub page: adw::NavigationPage,
@@ -35,6 +36,8 @@ pub struct ContainersPage {
     selected_label: gtk::Label,
     stats_in_flight: Cell<bool>,
     loaded: Cell<bool>,
+    /// What the list shows, to skip rebuilding it when nothing changed.
+    rendered: RefCell<String>,
 }
 
 impl ContainersPage {
@@ -52,6 +55,15 @@ impl ContainersPage {
             .tooltip_text(gettext("Select"))
             .build();
         header.pack_end(&select_toggle);
+        header.pack_end(&sort_button(
+            &[
+                (gettext("Newest First"), "created"),
+                (gettext("Name"), "name"),
+                (gettext("Status"), "status"),
+                (gettext("CPU Usage"), "cpu"),
+            ],
+            "containers.sort",
+        ));
 
         // Usage cards
         let cards = widgets::hbox(12);
@@ -155,7 +167,10 @@ impl ContainersPage {
             selected_label,
             stats_in_flight: Cell::new(false),
             loaded: Cell::new(false),
+            rendered: RefCell::new(String::new()),
         });
+        this.page
+            .insert_action_group("containers", Some(&this.sort_actions()));
 
         let w = Rc::downgrade(&this);
         this.search.connect_search_changed(move |_| {
@@ -263,8 +278,85 @@ impl ContainersPage {
             || c.ports.iter().any(|p| p.label().contains(&q))
     }
 
+    fn sort_actions(self: &Rc<Self>) -> gio::SimpleActionGroup {
+        let group = gio::SimpleActionGroup::new();
+        let action = gio::SimpleAction::new_stateful(
+            "sort",
+            Some(glib::VariantTy::STRING),
+            &crate::config::get().container_sort.to_variant(),
+        );
+        let w = Rc::downgrade(self);
+        action.connect_activate(move |a, v| {
+            let Some(v) = v.and_then(|v| v.get::<String>()) else {
+                return;
+            };
+            a.set_state(&v.to_variant());
+            crate::config::update(|s| s.container_sort = v);
+            if let Some(w) = w.upgrade() {
+                w.rebuild();
+            }
+        });
+        group.add_action(&action);
+        group
+    }
+
+    /// Visible containers in display order.
+    fn sorted_visible(&self, items: &[Container]) -> Vec<Container> {
+        let mut visible: Vec<Container> =
+            items.iter().filter(|c| self.matches(c)).cloned().collect();
+        let stats = self.stats.borrow();
+        match crate::config::get().container_sort.as_str() {
+            "name" => visible.sort_by_key(|c| c.name.to_lowercase()),
+            "status" => {
+                visible.sort_by_key(|c| (!c.is_running(), !c.is_paused(), c.name.to_lowercase()))
+            }
+            "cpu" => visible.sort_by(|a, b| {
+                let cpu = |c: &Container| stats.get(&c.id).map(|s| s.cpu_percent).unwrap_or(-1.0);
+                cpu(b).total_cmp(&cpu(a))
+            }),
+            // The engine lists the newest first.
+            _ => visible.sort_by_key(|c| std::cmp::Reverse(c.created)),
+        }
+        visible
+    }
+
+    /// Everything the rows show, apart from the CPU labels updated in place.
+    fn fingerprint(&self, visible: &[Container], total: usize) -> String {
+        use std::fmt::Write;
+        let mut f = format!(
+            "{total}|{}|{}|{:?}|",
+            self.selecting.get(),
+            crate::config::get().group_compose,
+            self.expanded
+                .borrow()
+                .iter()
+                .collect::<std::collections::BTreeSet<_>>()
+        );
+        for c in visible {
+            let _ = write!(
+                f,
+                "{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{}\u{1f}{:?}\u{1f}{:?}\u{1f}{:?}\u{1e}",
+                c.id,
+                c.name,
+                c.image,
+                c.state,
+                c.status,
+                c.health,
+                c.project,
+                c.ports.iter().map(|p| p.label()).collect::<Vec<_>>()
+            );
+        }
+        f
+    }
+
     fn rebuild(self: &Rc<Self>) {
         let items = self.items.borrow().clone();
+        let visible = self.sorted_visible(&items);
+        let fingerprint = self.fingerprint(&visible, items.len());
+        if *self.rendered.borrow() == fingerprint && self.list.first_child().is_some() {
+            return;
+        }
+        *self.rendered.borrow_mut() = fingerprint;
         widgets::clear_list(&self.list);
         self.cpu_labels.borrow_mut().clear();
 
@@ -280,7 +372,7 @@ impl ContainersPage {
         }
         self.stack.set_visible_child_name("list");
 
-        let visible: Vec<&Container> = items.iter().filter(|c| self.matches(c)).collect();
+        let visible: Vec<&Container> = visible.iter().collect();
         if visible.is_empty() {
             self.list.append(&widgets::placeholder_row(&gettext(
                 "No containers match the current filters",
@@ -288,8 +380,8 @@ impl ContainersPage {
             return;
         }
         let group = crate::config::get().group_compose;
-        // Keep the engine order (newest first), grouping compose projects at
-        // the position of their newest container.
+        // Keep the sort order, grouping compose projects at the position of
+        // their first container.
         let mut projects: BTreeMap<String, Vec<&Container>> = BTreeMap::new();
         let mut order: Vec<Result<&Container, String>> = Vec::new();
         for c in &visible {
@@ -826,7 +918,11 @@ impl ContainersPage {
     }
 
     fn poll_stats(self: &Rc<Self>) {
-        if self.stats_in_flight.get() || !self.page.is_mapped() && !self.ctx.usage_label.is_mapped()
+        // Nothing to show while the window is minimized or hidden.
+        if self.stats_in_flight.get()
+            || self.ctx.window.is_suspended()
+            || !self.ctx.window.is_visible()
+            || !self.page.is_mapped() && !self.ctx.usage_label.is_mapped()
         {
             return;
         }
