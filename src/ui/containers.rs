@@ -909,6 +909,7 @@ impl ContainersPage {
         s3.append(Some(&gettext("Inspect")), Some("c.inspect"));
         s3.append(Some(&gettext("Copy ID")), Some("c.copy"));
         s3.append(Some(&gettext("Rename…")), Some("c.rename"));
+        s3.append(Some(&gettext("Edit and Recreate…")), Some("c.edit"));
         s3.append(
             Some(&gettext("Create Image from Container…")),
             Some("c.commit"),
@@ -990,6 +991,48 @@ impl ContainersPage {
             });
         }
         menu.append_section(None, &s3);
+
+        let s4 = gio::Menu::new();
+        s4.append(
+            Some(&gettext("Copy “docker run” Command")),
+            Some("c.copy-command"),
+        );
+        s4.append(
+            Some(&gettext("Export as Compose File…")),
+            Some("c.export-compose"),
+        );
+        menu.append_section(None, &s4);
+        {
+            let ctx = ctx.clone();
+            let id = c.id.clone();
+            widgets::add_action(&group, "edit", move || {
+                super::run_dialog::edit(&ctx, id.clone())
+            });
+        }
+        {
+            let ctx = ctx.clone();
+            let id = c.id.clone();
+            widgets::add_action(&group, "copy-command", move || {
+                let c2 = ctx.clone();
+                ctx.spawn(
+                    gettext("Cannot read the container settings"),
+                    api::options_from_container(id.clone()),
+                    move |o| c2.copy(&api::to_run_command(&o)),
+                );
+            });
+        }
+        {
+            let ctx = ctx.clone();
+            let id = c.id.clone();
+            widgets::add_action(&group, "export-compose", move || {
+                let c2 = ctx.clone();
+                ctx.spawn(
+                    gettext("Cannot read the container settings"),
+                    api::options_from_container(id.clone()),
+                    move |o| save_text(&c2, "compose.yaml", api::to_compose(&o)),
+                );
+            });
+        }
         (menu, group)
     }
 
@@ -1134,4 +1177,23 @@ impl ContainersPage {
     pub fn set_cards_visible(&self, v: bool) {
         self.cards.set_visible(v);
     }
+}
+
+/// Ask where to save `text`, then write it.
+pub fn save_text(ctx: &Rc<Ctx>, name: &str, text: String) {
+    let dialog = gtk::FileDialog::builder()
+        .title(gettext("Save As"))
+        .initial_name(name)
+        .build();
+    let ctx = ctx.clone();
+    glib::spawn_future_local(async move {
+        let Ok(file) = dialog.save_future(Some(&ctx.window)).await else {
+            return;
+        };
+        let Some(path) = file.path() else { return };
+        match std::fs::write(&path, text) {
+            Ok(()) => ctx.toast(&gettext("Saved {}").replace("{}", &path.display().to_string())),
+            Err(e) => ctx.error(&gettext("Cannot save the file"), &e.into()),
+        }
+    });
 }

@@ -475,4 +475,69 @@ mod live {
             assert!(find().await.is_none());
         });
     }
+
+    #[test]
+    #[ignore]
+    fn edit_and_recreate() {
+        rt().block_on(async {
+            connect().await;
+            let _ = container_action("baleine-edit".into(), ContainerAction::Remove).await;
+            let opts = RunOptions {
+                image: "docker.io/library/alpine:latest".into(),
+                name: "baleine-edit".into(),
+                env: vec![("A".into(), "1".into())],
+                ports: vec![("18082".into(), "80".into(), "tcp".into())],
+                command: "sleep 600".into(),
+                labels: vec![("baleine.test".into(), "yes".into())],
+                hostname: "edited".into(),
+                cap_drop: vec!["CHOWN".into()],
+                restart: "unless-stopped".into(),
+                ..Default::default()
+            };
+            let id = run_container(opts).await.unwrap();
+            let read = options_from_container(id.clone()).await.unwrap();
+            assert_eq!(read.name, "baleine-edit");
+            assert_eq!(read.env, vec![("A".to_string(), "1".to_string())]);
+            assert_eq!(
+                read.ports,
+                vec![("18082".into(), "80".into(), "tcp".into())]
+            );
+            assert_eq!(read.command, "sleep 600");
+            assert_eq!(read.labels, vec![("baleine.test".into(), "yes".into())]);
+            assert_eq!(read.hostname, "edited");
+            assert_eq!(read.restart, "unless-stopped");
+            assert!(
+                read.cap_drop.iter().any(|c| c.contains("CHOWN")),
+                "{:?}",
+                read.cap_drop
+            );
+            let mut changed = read.clone();
+            changed.env.push(("B".into(), "2".into()));
+            let new_id = recreate_container(id.clone(), changed).await.unwrap();
+            assert_ne!(new_id, id);
+            let containers = list_containers().await.unwrap();
+            assert!(
+                !containers.iter().any(|c| c.id == id),
+                "old container removed"
+            );
+            let again = options_from_container(new_id.clone()).await.unwrap();
+            assert_eq!(again.name, "baleine-edit");
+            assert!(again.env.contains(&("B".to_string(), "2".to_string())));
+            // A failing recreation restores the old container.
+            let mut broken = again.clone();
+            broken.image = "docker.io/library/baleine-no-such-image:0".into();
+            assert!(recreate_container(new_id.clone(), broken).await.is_err());
+            let c = list_containers()
+                .await
+                .unwrap()
+                .into_iter()
+                .find(|c| c.id == new_id)
+                .unwrap();
+            assert_eq!(c.name, "baleine-edit");
+            assert!(c.is_running());
+            container_action(new_id, ContainerAction::Remove)
+                .await
+                .unwrap();
+        });
+    }
 }

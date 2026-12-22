@@ -39,18 +39,38 @@ struct RunDialog {
     restart: adw::ComboRow,
     network: adw::ComboRow,
     networks: RefCell<Vec<String>>,
+    /// Network to select once the list is loaded (when editing).
+    pending_network: RefCell<Option<String>>,
     auto_remove: adw::SwitchRow,
     tty: adw::SwitchRow,
     privileged: adw::SwitchRow,
     memory: adw::SpinRow,
     cpus: adw::SpinRow,
+    hostname: adw::EntryRow,
+    user: adw::EntryRow,
+    workdir: adw::EntryRow,
+    cap_add: adw::EntryRow,
+    cap_drop: adw::EntryRow,
+    health_cmd: adw::EntryRow,
+    health_interval: adw::SpinRow,
     ports_list: gtk::ListBox,
     volumes_list: gtk::ListBox,
     env_list: gtk::ListBox,
+    labels_list: gtk::ListBox,
     ports: RefCell<Vec<PortRow>>,
     volumes: RefCell<Vec<VolumeRow>>,
     env: RefCell<Vec<EnvRow>>,
+    labels: RefCell<Vec<EnvRow>>,
     run_button: gtk::Button,
+    /// The container replaced on "Recreate", when editing one.
+    recreate: RefCell<Option<String>>,
+}
+
+/// Which key/value list a row belongs to.
+#[derive(Clone, Copy)]
+enum Pairs {
+    Env,
+    Labels,
 }
 
 fn entry(placeholder: &str, text: &str, width: i32) -> gtk::Entry {
@@ -79,6 +99,13 @@ fn sync_visible(list: &gtk::ListBox) {
     list.set_visible(list.row_at_index(0).is_some());
 }
 
+fn split_list(text: &str) -> Vec<String> {
+    text.split([',', ' '])
+        .map(|s| s.trim().to_uppercase())
+        .filter(|s| !s.is_empty())
+        .collect()
+}
+
 fn list_row(content: &gtk::Box) -> gtk::ListBoxRow {
     content.set_margin_top(6);
     content.set_margin_bottom(6);
@@ -89,6 +116,27 @@ fn list_row(content: &gtk::Box) -> gtk::ListBoxRow {
         .activatable(false)
         .selectable(false)
         .build()
+}
+
+/// Open the dialog filled with the settings of container `id`, to change
+/// them and recreate it.
+pub fn edit(ctx: &Rc<Ctx>, id: String) {
+    let ctx2 = ctx.clone();
+    ctx.spawn(
+        gettext("Cannot read the container settings"),
+        api::options_from_container(id.clone()),
+        move |opts| {
+            let d = RunDialog::new(ctx2.clone(), String::new());
+            d.fill(&opts);
+            *d.recreate.borrow_mut() = Some(id);
+            d.dialog.set_title(&gettext("Edit Container"));
+            d.run_button.set_label(&gettext("Recreate"));
+            d.run_button.set_tooltip_text(Some(&gettext(
+                "Replace the container by a new one with these settings. Data outside volumes is lost.",
+            )));
+            d.dialog.present(Some(&ctx2.window));
+        },
+    );
 }
 
 pub fn open(ctx: &Rc<Ctx>, image: Option<String>) {
@@ -148,6 +196,15 @@ impl RunDialog {
         env_group.set_header_suffix(Some(&add_env));
         page.add(&env_group);
 
+        let labels_group = adw::PreferencesGroup::builder()
+            .title(gettext("Labels"))
+            .build();
+        let labels_list = editable_list();
+        labels_group.add(&labels_list);
+        let add_label = widgets::icon_button("list-add-symbolic", &gettext("Add label"));
+        labels_group.set_header_suffix(Some(&add_label));
+        page.add(&labels_group);
+
         let adv = adw::PreferencesGroup::builder()
             .title(gettext("Advanced"))
             .build();
@@ -197,19 +254,60 @@ impl RunDialog {
             .title(gettext("Privileged"))
             .subtitle(gettext("Give extended privileges to the container"))
             .build();
+        let hostname = adw::EntryRow::builder().title(gettext("Host name")).build();
+        let user = adw::EntryRow::builder()
+            .title(gettext("User (name or uid[:gid])"))
+            .build();
+        let workdir = adw::EntryRow::builder()
+            .title(gettext("Working directory"))
+            .build();
         for w in [
             command.upcast_ref::<gtk::Widget>(),
             restart.upcast_ref(),
             network.upcast_ref(),
+            hostname.upcast_ref(),
+            user.upcast_ref(),
+            workdir.upcast_ref(),
             memory.upcast_ref(),
             cpus.upcast_ref(),
             auto_remove.upcast_ref(),
             tty.upcast_ref(),
-            privileged.upcast_ref(),
         ] {
             adv.add(w);
         }
         page.add(&adv);
+
+        let health = adw::PreferencesGroup::builder()
+            .title(gettext("Health Check"))
+            .description(gettext("A shell command whose success means the service works. Empty: the image’s own check, if any."))
+            .build();
+        let health_cmd = adw::EntryRow::builder()
+            .title(gettext("Command (e.g. curl -f http://localhost/)"))
+            .build();
+        let health_interval = adw::SpinRow::builder()
+            .title(gettext("Interval (seconds)"))
+            .subtitle(gettext("0 means the engine default (30 s)"))
+            .adjustment(&gtk::Adjustment::new(0.0, 0.0, 86400.0, 5.0, 30.0, 0.0))
+            .build();
+        health.add(&health_cmd);
+        health.add(&health_interval);
+        page.add(&health);
+
+        let security = adw::PreferencesGroup::builder()
+            .title(gettext("Security"))
+            .build();
+        let cap_add = adw::EntryRow::builder()
+            .title(gettext(
+                "Add capabilities (comma separated, e.g. NET_ADMIN)",
+            ))
+            .build();
+        let cap_drop = adw::EntryRow::builder()
+            .title(gettext("Drop capabilities (comma separated, e.g. ALL)"))
+            .build();
+        security.add(&cap_add);
+        security.add(&cap_drop);
+        security.add(&privileged);
+        page.add(&security);
 
         let header = adw::HeaderBar::builder()
             .show_start_title_buttons(false)
@@ -220,6 +318,16 @@ impl RunDialog {
         run_button.add_css_class("suggested-action");
         header.pack_start(&cancel);
         header.pack_end(&run_button);
+        let export_menu = gtk::gio::Menu::new();
+        export_menu.append(
+            Some(&gettext("Copy as “docker run” Command")),
+            Some("run.copy-command"),
+        );
+        export_menu.append(
+            Some(&gettext("Copy as Compose File")),
+            Some("run.copy-compose"),
+        );
+        header.pack_end(&widgets::menu_button(&export_menu, &gettext("Export")));
         let toolbar = adw::ToolbarView::new();
         toolbar.add_top_bar(&header);
         toolbar.set_content(Some(&page));
@@ -240,19 +348,44 @@ impl RunDialog {
             restart,
             network,
             networks: RefCell::new(Vec::new()),
+            pending_network: RefCell::new(None),
             auto_remove,
             tty,
             privileged,
             memory,
             cpus,
+            hostname,
+            user,
+            workdir,
+            cap_add,
+            cap_drop,
+            health_cmd,
+            health_interval,
             ports_list,
             volumes_list,
             env_list,
+            labels_list,
             ports: RefCell::new(Vec::new()),
             volumes: RefCell::new(Vec::new()),
             env: RefCell::new(Vec::new()),
+            labels: RefCell::new(Vec::new()),
             run_button: run_button.clone(),
+            recreate: RefCell::new(None),
         });
+        let group = gtk::gio::SimpleActionGroup::new();
+        let w = Rc::downgrade(&this);
+        widgets::add_action(&group, "copy-command", move || {
+            if let Some(w) = w.upgrade() {
+                w.ctx.copy(&api::to_run_command(&w.options()));
+            }
+        });
+        let w = Rc::downgrade(&this);
+        widgets::add_action(&group, "copy-compose", move || {
+            if let Some(w) = w.upgrade() {
+                w.ctx.copy(&api::to_compose(&w.options()));
+            }
+        });
+        this.dialog.insert_action_group("run", Some(&group));
 
         let d = this.dialog.clone();
         cancel.connect_clicked(move |_| {
@@ -273,13 +406,19 @@ impl RunDialog {
         let w = Rc::downgrade(&this);
         add_vol.connect_clicked(move |_| {
             if let Some(w) = w.upgrade() {
-                w.add_volume();
+                w.add_volume("", "", false);
             }
         });
         let w = Rc::downgrade(&this);
         add_env.connect_clicked(move |_| {
             if let Some(w) = w.upgrade() {
-                w.add_env();
+                w.add_pair(Pairs::Env, "", "");
+            }
+        });
+        let w = Rc::downgrade(&this);
+        add_label.connect_clicked(move |_| {
+            if let Some(w) = w.upgrade() {
+                w.add_pair(Pairs::Labels, "", "");
             }
         });
         let w = Rc::downgrade(&this);
@@ -332,13 +471,14 @@ impl RunDialog {
         });
     }
 
-    fn add_volume(self: &Rc<Self>) {
+    fn add_volume(self: &Rc<Self>, host: &str, container: &str, read_only: bool) {
         let b = widgets::hbox(6);
-        let host_e = entry(&gettext("Host path or volume name"), "", 0);
+        let host_e = entry(&gettext("Host path or volume name"), host, 0);
         let browse = widgets::icon_button("folder-open-symbolic", &gettext("Choose a folder"));
         let arrow = gtk::Label::new(Some("→"));
-        let cont_e = entry(&gettext("Container path"), "", 0);
+        let cont_e = entry(&gettext("Container path"), container, 0);
         let ro = gtk::CheckButton::with_label("ro");
+        ro.set_active(read_only);
         ro.set_tooltip_text(Some(&gettext("Read-only")));
         let remove = widgets::icon_button("list-remove-symbolic", &gettext("Remove"));
         b.append(&host_e);
@@ -383,30 +523,40 @@ impl RunDialog {
         });
     }
 
-    fn add_env(self: &Rc<Self>) {
+    fn add_pair(self: &Rc<Self>, which: Pairs, key: &str, value: &str) {
+        let (list, store) = match which {
+            Pairs::Env => (&self.env_list, &self.env),
+            Pairs::Labels => (&self.labels_list, &self.labels),
+        };
         let b = widgets::hbox(6);
-        let k = entry(&gettext("Name"), "", 14);
+        let k = entry(&gettext("Name"), key, 14);
         let eq = gtk::Label::new(Some("="));
-        let v = entry(&gettext("Value"), "", 0);
+        let v = entry(&gettext("Value"), value, 0);
         let remove = widgets::icon_button("list-remove-symbolic", &gettext("Remove"));
         b.append(&k);
         b.append(&eq);
         b.append(&v);
         b.append(&remove);
         let row = list_row(&b);
-        self.env_list.append(&row);
-        sync_visible(&self.env_list);
+        list.append(&row);
+        sync_visible(list);
         let r2 = row.clone();
         let w = Rc::downgrade(self);
         remove.connect_clicked(move |_| {
             if let Some(w) = w.upgrade() {
-                w.env_list.remove(&r2);
-                sync_visible(&w.env_list);
-                w.env.borrow_mut().retain(|e| e.row != r2);
+                let (list, store) = match which {
+                    Pairs::Env => (&w.env_list, &w.env),
+                    Pairs::Labels => (&w.labels_list, &w.labels),
+                };
+                list.remove(&r2);
+                sync_visible(list);
+                store.borrow_mut().retain(|e| e.row != r2);
             }
         });
-        k.grab_focus();
-        self.env.borrow_mut().push(EnvRow {
+        if key.is_empty() {
+            k.grab_focus();
+        }
+        store.borrow_mut().push(EnvRow {
             row,
             key: k,
             value: v,
@@ -453,6 +603,7 @@ impl RunDialog {
             let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
             w.network.set_model(Some(&gtk::StringList::new(&refs)));
             *w.networks.borrow_mut() = names;
+            w.select_network();
         });
     }
 
@@ -511,6 +662,70 @@ impl RunDialog {
             memory_mb: self.memory.value() as i64,
             cpus: self.cpus.value(),
             privileged: self.privileged.is_active(),
+            hostname: self.hostname.text().trim().to_string(),
+            user: self.user.text().trim().to_string(),
+            workdir: self.workdir.text().trim().to_string(),
+            labels: self
+                .labels
+                .borrow()
+                .iter()
+                .map(|e| (e.key.text().to_string(), e.value.text().to_string()))
+                .filter(|(k, _)| !k.trim().is_empty())
+                .collect(),
+            cap_add: split_list(&self.cap_add.text()),
+            cap_drop: split_list(&self.cap_drop.text()),
+            health_cmd: self.health_cmd.text().trim().to_string(),
+            health_interval: self.health_interval.value() as u64,
+        }
+    }
+
+    /// Show `o` in the dialog (to edit a container).
+    fn fill(self: &Rc<Self>, o: &RunOptions) {
+        self.image.set_text(&o.image);
+        self.name.set_text(&o.name);
+        self.command.set_text(&o.command);
+        self.restart
+            .set_selected(RESTART.iter().position(|r| *r == o.restart).unwrap_or(0) as u32);
+        self.auto_remove.set_active(o.auto_remove);
+        self.tty.set_active(o.tty);
+        self.privileged.set_active(o.privileged);
+        self.memory.set_value(o.memory_mb as f64);
+        self.cpus.set_value(o.cpus);
+        self.hostname.set_text(&o.hostname);
+        self.user.set_text(&o.user);
+        self.workdir.set_text(&o.workdir);
+        self.cap_add.set_text(&o.cap_add.join(", "));
+        self.cap_drop.set_text(&o.cap_drop.join(", "));
+        self.health_cmd.set_text(&o.health_cmd);
+        self.health_interval.set_value(o.health_interval as f64);
+        // The image ports were added when the dialog opened: use the
+        // container's instead.
+        for p in self.ports.take() {
+            self.ports_list.remove(&p.row);
+        }
+        for (h, c, p) in &o.ports {
+            self.add_port(h, c, p);
+        }
+        sync_visible(&self.ports_list);
+        for (h, c, ro) in &o.volumes {
+            self.add_volume(h, c, *ro);
+        }
+        for (k, v) in &o.env {
+            self.add_pair(Pairs::Env, k, v);
+        }
+        for (k, v) in &o.labels {
+            self.add_pair(Pairs::Labels, k, v);
+        }
+        *self.pending_network.borrow_mut() = Some(o.network.clone());
+        self.select_network();
+    }
+
+    fn select_network(&self) {
+        let Some(name) = self.pending_network.borrow().clone() else {
+            return;
+        };
+        if let Some(i) = self.networks.borrow().iter().position(|n| *n == name) {
+            self.network.set_selected(i as u32 + 1);
         }
     }
 
@@ -529,8 +744,12 @@ impl RunDialog {
         let image = opts.image.clone();
         glib::spawn_future_local(async move {
             ctx.toast(&gettext("Starting a container from {}…").replace("{}", &image));
+            let recreate = w.upgrade().and_then(|w| w.recreate.borrow().clone());
             let r = crate::runtime::run(async move {
-                let id = api::run_container(opts).await?;
+                let id = match recreate {
+                    Some(old) => api::recreate_container(old, opts).await?,
+                    None => api::run_container(opts).await?,
+                };
                 let c = api::list_containers()
                     .await?
                     .into_iter()
