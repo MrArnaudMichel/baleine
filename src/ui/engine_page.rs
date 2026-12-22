@@ -18,6 +18,8 @@ pub struct EnginePage {
     disk_rows: RefCell<Vec<gtk::Widget>>,
     contexts_group: adw::PreferencesGroup,
     context_rows: RefCell<Vec<gtk::Widget>>,
+    secrets: Rc<super::secrets::SecretsGroup>,
+    configs: Rc<super::secrets::SecretsGroup>,
     events_list: gtk::ListBox,
     events_task: RefCell<Option<glib::JoinHandle<()>>>,
 }
@@ -60,6 +62,10 @@ impl EnginePage {
             .description(gettext("Contexts created with “docker context create”. Selecting one connects Baleine to it."))
             .build();
         prefs.add(&contexts_group);
+        let secrets = super::secrets::SecretsGroup::new(ctx.clone(), api::SecretKind::Secret);
+        prefs.add(&secrets.group);
+        let configs = super::secrets::SecretsGroup::new(ctx.clone(), api::SecretKind::Config);
+        prefs.add(&configs.group);
 
         let events_group = adw::PreferencesGroup::builder()
             .title(gettext("Recent Events"))
@@ -82,6 +88,8 @@ impl EnginePage {
             disk_rows: RefCell::new(Vec::new()),
             contexts_group,
             context_rows: RefCell::new(Vec::new()),
+            secrets,
+            configs,
             events_list,
             events_task: RefCell::new(None),
         });
@@ -192,6 +200,22 @@ impl EnginePage {
                 }
             },
         );
+        let podman = self
+            .ctx
+            .engine
+            .borrow()
+            .as_ref()
+            .is_some_and(|e| e.is_podman());
+        let w = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let (secrets, configs) = crate::runtime::run(api::secrets_support(podman))
+                .await
+                .unwrap_or((false, false));
+            if let Some(w) = w.upgrade() {
+                w.secrets.refresh(secrets);
+                w.configs.refresh(configs);
+            }
+        });
         let w = Rc::downgrade(self);
         self.ctx.spawn(
             gettext("Cannot compute disk usage"),

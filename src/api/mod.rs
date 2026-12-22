@@ -20,6 +20,7 @@ mod networks;
 pub mod registry;
 mod run;
 mod scan;
+mod secrets;
 mod stats;
 mod system;
 mod volumes;
@@ -32,6 +33,7 @@ pub use images::*;
 pub use networks::*;
 pub use run::*;
 pub use scan::*;
+pub use secrets::*;
 pub use stats::*;
 pub use system::*;
 pub use volumes::*;
@@ -676,6 +678,45 @@ mod live {
                 .await
                 .unwrap();
             assert!(helpers.is_empty(), "scan containers are removed");
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn secrets() {
+        rt().block_on(async {
+            connect().await;
+            let podman = crate::engine::podman_available().await;
+            let (secrets, _) = secrets_support(podman).await.unwrap();
+            if !secrets {
+                eprintln!("secrets need Podman or Docker Swarm: skipped");
+                return;
+            }
+            for s in list_secrets(SecretKind::Secret).await.unwrap() {
+                if s.name == "baleine-test-secret" {
+                    remove_secret(SecretKind::Secret, s.id).await.unwrap();
+                }
+            }
+            let id = create_secret(
+                SecretKind::Secret,
+                "baleine-test-secret".into(),
+                b"s3cr3t".to_vec(),
+            )
+            .await
+            .unwrap();
+            let list = list_secrets(SecretKind::Secret).await.unwrap();
+            assert!(
+                list.iter()
+                    .any(|s| s.id == id && s.name == "baleine-test-secret" && s.created > 0)
+            );
+            remove_secret(SecretKind::Secret, id.clone()).await.unwrap();
+            assert!(
+                !list_secrets(SecretKind::Secret)
+                    .await
+                    .unwrap()
+                    .iter()
+                    .any(|s| s.id == id)
+            );
         });
     }
 }

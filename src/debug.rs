@@ -98,6 +98,18 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         }
                     }
                 }
+                // scroll:<pixels>: scroll the visible page.
+                "scroll" => {
+                    if let Some(sw) = find_last(&window.clone().upcast(), &|w| {
+                        w.downcast_ref::<gtk::ScrolledWindow>().is_some_and(|s| {
+                            s.is_mapped() && s.vadjustment().upper() > s.height() as f64
+                        })
+                    }) && let Ok(sw) = sw.downcast::<gtk::ScrolledWindow>()
+                    {
+                        let adj = sw.vadjustment();
+                        adj.set_value(arg.parse::<f64>().unwrap_or(adj.upper()));
+                    }
+                }
                 "tab" => {
                     if let Some(stack) = find_last(&window.clone().upcast(), &|w| {
                         w.downcast_ref::<adw::ViewStack>()

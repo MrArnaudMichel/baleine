@@ -19,6 +19,7 @@ pub mod preferences;
 pub mod registries;
 pub mod run_dialog;
 pub mod scan;
+pub mod secrets;
 pub mod stats;
 pub mod tasks;
 pub mod terminal;
