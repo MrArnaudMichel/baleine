@@ -84,6 +84,18 @@ pub fn open(ctx: &Rc<Ctx>) {
         .build();
     notif.connect_active_notify(|r| config::update(|s| s.notifications = r.is_active()));
     behaviour.add(&notif);
+    let updates = adw::SwitchRow::builder()
+        .title(gettext("Check for image updates"))
+        .subtitle(gettext(
+            "Compare local images with their registry every six hours",
+        ))
+        .active(s.check_image_updates)
+        .build();
+    updates.connect_active_notify(|r| {
+        let v = r.is_active();
+        config::update(|s| s.check_image_updates = v);
+    });
+    behaviour.add(&updates);
     general.add(&behaviour);
 
     let logs = adw::PreferencesGroup::builder()

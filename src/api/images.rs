@@ -14,6 +14,8 @@ pub struct Image {
     pub containers: i64,
     pub in_use: bool,
     pub dangling: bool,
+    /// "repo@sha256:…" digests of the registries the image came from.
+    pub digests: Vec<String>,
 }
 
 impl Image {
@@ -65,6 +67,7 @@ pub async fn list_images() -> Result<Vec<Image>> {
                 containers: img.containers,
                 in_use,
                 dangling: true,
+                digests: img.repo_digests.clone(),
             });
         } else {
             for t in &tags {
@@ -84,6 +87,7 @@ pub async fn list_images() -> Result<Vec<Image>> {
                     containers: img.containers,
                     in_use,
                     dangling: false,
+                    digests: img.repo_digests.clone(),
                 });
             }
         }
@@ -381,4 +385,53 @@ where
     drop(f);
     part.keep(dest)?;
     Ok(total)
+}
+
+/// Whether the registry has a newer version of a local image: compares the
+/// digest of `reference` in the registry with the digests the image was
+/// pulled with. Ok(None) for images that do not come from a registry.
+pub async fn update_available(reference: String, digests: Vec<String>) -> Result<Option<bool>> {
+    if digests.is_empty() {
+        return Ok(None);
+    }
+    let (repo, _) = split_reference(&reference);
+    let creds = registry::credentials_for(&repo).await;
+    let remote = docker()?
+        .inspect_registry_image(&reference, creds)
+        .await?
+        .descriptor
+        .digest
+        .unwrap_or_default();
+    if remote.is_empty() {
+        return Ok(None);
+    }
+    // Docker and Podman write the repository in different forms
+    // ("nginx", "docker.io/library/nginx"): compare the digests only.
+    Ok(Some(
+        !digests.iter().any(|d| d.ends_with(&format!("@{remote}"))),
+    ))
+}
+
+/// [`update_available`] for many images, a few at a time. Images whose
+/// check fails (offline, private registry…) are left out.
+pub async fn updates_available(
+    images: Vec<(String, Vec<String>)>,
+) -> Result<HashMap<String, bool>> {
+    use futures_util::stream::{self, StreamExt};
+    let results: Vec<(String, Option<bool>)> = stream::iter(images)
+        .map(|(reference, digests)| async move {
+            let r = tokio::time::timeout(
+                std::time::Duration::from_secs(20),
+                update_available(reference.clone(), digests),
+            )
+            .await;
+            (reference, r.ok().and_then(|r| r.ok()).flatten())
+        })
+        .buffer_unordered(4)
+        .collect()
+        .await;
+    Ok(results
+        .into_iter()
+        .filter_map(|(r, u)| u.map(|u| (r, u)))
+        .collect())
 }

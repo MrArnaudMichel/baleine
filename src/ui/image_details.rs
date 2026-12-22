@@ -182,6 +182,7 @@ pub fn open(ctx: &Rc<Ctx>, reference: String) {
                     containers: containers.len() as i64,
                     in_use: !containers.is_empty(),
                     dangling: false,
+                    digests: inspect.repo_digests.clone().unwrap_or_default(),
                 };
                 let ctx3 = ctx.clone();
                 let reference = page2.title().to_string();

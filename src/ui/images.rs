@@ -24,6 +24,10 @@ pub struct ImagesPage {
     items: RefCell<Vec<Image>>,
     loaded: Cell<bool>,
     rendered: RefCell<String>,
+    /// Image reference → a newer version exists in its registry.
+    updates: RefCell<std::collections::HashMap<String, bool>>,
+    updates_checked: Cell<Option<std::time::Instant>>,
+    checking: Cell<bool>,
 }
 
 impl ImagesPage {
@@ -126,6 +130,9 @@ impl ImagesPage {
             items: RefCell::new(Vec::new()),
             loaded: Cell::new(false),
             rendered: RefCell::new(String::new()),
+            updates: RefCell::new(Default::default()),
+            updates_checked: Cell::new(None),
+            checking: Cell::new(false),
         });
 
         let group = gio::SimpleActionGroup::new();
@@ -205,9 +212,49 @@ impl ImagesPage {
                     w.loaded.set(true);
                     *w.items.borrow_mut() = items;
                     w.rebuild();
+                    w.check_updates();
                 }
             },
         );
+    }
+
+    /// Ask the registries whether newer versions of the images exist: for
+    /// new images, and for all of them every six hours.
+    fn check_updates(self: &Rc<Self>) {
+        const EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+        if !crate::config::get().check_image_updates || self.checking.get() {
+            return;
+        }
+        let stale = self
+            .updates_checked
+            .get()
+            .is_none_or(|t| t.elapsed() > EVERY);
+        let known = self.updates.borrow().clone();
+        let todo: Vec<(String, Vec<String>)> = self
+            .items
+            .borrow()
+            .iter()
+            .filter(|i| !i.dangling && !i.digests.is_empty())
+            .filter(|i| stale || !known.contains_key(&i.reference()))
+            .map(|i| (i.reference(), i.digests.clone()))
+            .collect();
+        if todo.is_empty() {
+            return;
+        }
+        self.checking.set(true);
+        let w = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let r = crate::runtime::run(api::updates_available(todo)).await;
+            let Some(w) = w.upgrade() else { return };
+            w.checking.set(false);
+            if let Ok(found) = r {
+                if w.updates_checked.get().is_none_or(|t| t.elapsed() > EVERY) {
+                    w.updates_checked.set(Some(std::time::Instant::now()));
+                }
+                w.updates.borrow_mut().extend(found);
+                w.rebuild();
+            }
+        });
     }
 
     fn rebuild(self: &Rc<Self>) {
@@ -218,7 +265,12 @@ impl ImagesPage {
             _ => items.sort_by_key(|i| std::cmp::Reverse(i.created)),
         }
         let fingerprint = format!(
-            "{}|{}|{:?}|{:?}",
+            "{:?}|{}|{}|{:?}|{:?}",
+            self.updates
+                .borrow()
+                .iter()
+                .filter(|(_, u)| **u)
+                .collect::<std::collections::BTreeMap<_, _>>(),
             self.search.text(),
             self.filter.active_name().unwrap_or_default(),
             crate::config::get().image_sort,
@@ -304,6 +356,31 @@ impl ImagesPage {
         ));
         if img.in_use {
             row.add_suffix(&widgets::chip(&gettext("In use"), Some("chip-success")));
+        }
+        if self.updates.borrow().get(&img.reference()) == Some(&true) {
+            let update = gtk::Button::with_label(&gettext("Update"));
+            update.add_css_class("chip");
+            update.set_valign(gtk::Align::Center);
+            update.set_tooltip_text(Some(&gettext(
+                "A newer version is available in the registry: pull it",
+            )));
+            let ctx = self.ctx.clone();
+            let r = img.reference();
+            let w = Rc::downgrade(self);
+            update.connect_clicked(move |_| {
+                let w = w.clone();
+                let r2 = r.clone();
+                dialogs::pull(
+                    &ctx,
+                    r.clone(),
+                    Some(Box::new(move || {
+                        if let Some(w) = w.upgrade() {
+                            w.updates.borrow_mut().insert(r2.clone(), false);
+                        }
+                    })),
+                );
+            });
+            row.add_suffix(&update);
         }
         let run = widgets::icon_button("media-playback-start-symbolic", &gettext("Run"));
         let ctx = self.ctx.clone();
