@@ -212,18 +212,48 @@ mod live {
             assert_eq!(out.trim(), "world");
             let entries = list_dir(id.clone(), "/etc".into()).await.unwrap();
             assert!(entries.iter().any(|e| e.name == "hostname"));
-            upload_file(
+            // Upload files and a folder, edit a file keeping its mode,
+            // download a folder.
+            let local = std::env::temp_dir().join("baleine-files-it");
+            let _ = std::fs::remove_dir_all(&local);
+            std::fs::create_dir_all(local.join("dir/sub")).unwrap();
+            std::fs::write(local.join("x.txt"), "hi there").unwrap();
+            std::fs::write(local.join("dir/sub/y.txt"), "deep").unwrap();
+            let n = upload_paths(
                 id.clone(),
                 "/tmp".into(),
-                "x.txt".into(),
-                b"hi there".to_vec(),
+                vec![local.join("x.txt"), local.join("dir")],
             )
             .await
             .unwrap();
+            assert_eq!(n, 2);
             let tar = download_path(id.clone(), "/tmp/x.txt".into())
                 .await
                 .unwrap();
             assert_eq!(first_file_from_tar(&tar).unwrap(), b"hi there");
+            exec_capture(
+                id.clone(),
+                vec!["chmod".into(), "750".into(), "/tmp/x.txt".into()],
+            )
+            .await
+            .unwrap();
+            let (data, meta) = read_file(id.clone(), "/tmp/x.txt".into()).await.unwrap();
+            assert_eq!(data, b"hi there");
+            write_file(id.clone(), "/tmp/x.txt".into(), b"edited".to_vec(), meta)
+                .await
+                .unwrap();
+            let (data, meta2) = read_file(id.clone(), "/tmp/x.txt".into()).await.unwrap();
+            assert_eq!(data, b"edited");
+            assert_eq!(meta2.mode & 0o777, 0o750);
+            let out = local.join("out");
+            std::fs::create_dir_all(&out).unwrap();
+            download_to(id.clone(), "/tmp/dir".into(), out.clone())
+                .await
+                .unwrap();
+            assert_eq!(
+                std::fs::read_to_string(out.join("dir/sub/y.txt")).unwrap(),
+                "deep"
+            );
             // Logs
             let rx = stream_logs(id.clone(), 10, false, false);
             let mut text = String::new();
