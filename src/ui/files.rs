@@ -87,6 +87,9 @@ impl FilesView {
             &gettext("Cannot Read Folder"),
             "",
         );
+        let retry = widgets::pill_button(&gettext("Try Again"), false);
+        retry.set_halign(gtk::Align::Center);
+        error.set_child(Some(&retry));
         let stack = gtk::Stack::new();
         stack.add_named(&scroller, Some("list"));
         let drop_target = gtk::DropTarget::new(
@@ -168,6 +171,12 @@ impl FilesView {
             }
             w.upload(paths);
             true
+        });
+        let w = Rc::downgrade(&this);
+        retry.connect_clicked(move |_| {
+            if let Some(w) = w.upgrade() {
+                w.reload();
+            }
         });
         this
     }

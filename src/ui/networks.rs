@@ -359,6 +359,17 @@ impl NetworksPage {
             }
             self.list.append(&row);
         }
+        if self.list.first_child().is_none() && !q.is_empty() {
+            let w = Rc::downgrade(self);
+            self.list.append(&widgets::no_match_row(
+                &gettext("No networks match the search"),
+                move || {
+                    if let Some(w) = w.upgrade() {
+                        w.search.set_text("");
+                    }
+                },
+            ));
+        }
     }
 
     fn create(self: &Rc<Self>) {

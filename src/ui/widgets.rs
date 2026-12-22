@@ -254,6 +254,29 @@ pub fn placeholder_row(text: &str) -> gtk::ListBoxRow {
         .build()
 }
 
+/// A list row saying that the filters hide everything, with a button that
+/// clears them.
+pub fn no_match_row(text: &str, clear: impl Fn() + 'static) -> gtk::ListBoxRow {
+    let b = vbox(12);
+    b.set_margin_top(18);
+    b.set_margin_bottom(18);
+    let l = gtk::Label::new(Some(text));
+    l.add_css_class("dim-label");
+    l.set_wrap(true);
+    l.set_justify(gtk::Justification::Center);
+    let button = gtk::Button::with_mnemonic(&gettext("_Clear Filters"));
+    button.add_css_class("pill");
+    button.set_halign(gtk::Align::Center);
+    button.connect_clicked(move |_| clear());
+    b.append(&l);
+    b.append(&button);
+    gtk::ListBoxRow::builder()
+        .child(&b)
+        .activatable(false)
+        .selectable(false)
+        .build()
+}
+
 /// Append text to a text view and keep it scrolled to the bottom if it was.
 pub fn append_text(tv: &gtk::TextView, text: &str) {
     let buffer = tv.buffer();

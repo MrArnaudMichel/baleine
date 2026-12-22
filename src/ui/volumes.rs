@@ -332,9 +332,16 @@ impl VolumesPage {
             self.list.append(&row);
         }
         if n == 0 {
-            self.list.append(&widgets::placeholder_row(&gettext(
-                "No volumes match the current filters",
-            )));
+            let w = Rc::downgrade(self);
+            self.list.append(&widgets::no_match_row(
+                &gettext("No volumes match the current filters"),
+                move || {
+                    if let Some(w) = w.upgrade() {
+                        w.search.set_text("");
+                        w.filter.set_active_name(Some("all"));
+                    }
+                },
+            ));
         }
     }
 

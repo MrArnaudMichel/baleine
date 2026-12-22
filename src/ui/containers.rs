@@ -439,9 +439,17 @@ impl ContainersPage {
 
         let visible: Vec<&Container> = visible.iter().collect();
         if visible.is_empty() {
-            self.list.append(&widgets::placeholder_row(&gettext(
-                "No containers match the current filters",
-            )));
+            let w = Rc::downgrade(self);
+            self.list.append(&widgets::no_match_row(
+                &gettext("No containers match the current filters"),
+                move || {
+                    if let Some(w) = w.upgrade() {
+                        w.search.set_text("");
+                        w.search_bar.set_search_mode(false);
+                        w.only_running.set_active(false);
+                    }
+                },
+            ));
             return;
         }
         let group = crate::config::get().group_compose;

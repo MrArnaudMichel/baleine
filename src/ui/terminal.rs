@@ -57,6 +57,9 @@ impl TerminalView {
             &gettext("Container Not Running"),
             &gettext("Start the container to open a terminal in it."),
         );
+        let start = widgets::pill_button(&gettext("Start Container"), true);
+        start.set_halign(gtk::Align::Center);
+        not_running.set_child(Some(&start));
         stack.add_named(&backend.widget(), Some("term"));
         stack.add_named(&not_running, Some("stopped"));
         stack.set_vexpand(true);
@@ -107,6 +110,27 @@ impl TerminalView {
                 let _ = tx.try_send(ExecInput::Resize(cols, rows));
             }
         }));
+        // The page follows the container's state: once started, it shows
+        // the terminal through set_running.
+        let (c, id) = (this.ctx.clone(), this.id.clone());
+        start.connect_clicked(move |b| {
+            b.set_sensitive(false);
+            let b = b.downgrade();
+            let (c, id) = (c.clone(), id.clone());
+            glib::spawn_future_local(async move {
+                let r = crate::runtime::run(api::container_action(
+                    id,
+                    api::ContainerAction::Start,
+                ))
+                .await;
+                if let Some(b) = b.upgrade() {
+                    b.set_sensitive(true);
+                }
+                if let Err(e) = r {
+                    c.error(&gettext("Cannot start container"), &e);
+                }
+            });
+        });
         this
     }
 

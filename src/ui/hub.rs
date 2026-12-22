@@ -59,6 +59,9 @@ impl HubPage {
         let body = widgets::vbox(12);
         body.append(&list);
         let error = widgets::status_page("network-offline-symbolic", &gettext("Search Failed"), "");
+        let retry = widgets::pill_button(&gettext("Try Again"), true);
+        retry.set_halign(gtk::Align::Center);
+        error.set_child(Some(&retry));
         let none = widgets::status_page(
             "system-search-symbolic",
             &gettext("No Results"),
@@ -101,6 +104,12 @@ impl HubPage {
         this.page.connect_shown(move |_| {
             if let Some(w) = w.upgrade() {
                 w.entry.grab_focus();
+            }
+        });
+        let w = Rc::downgrade(&this);
+        retry.connect_clicked(move |_| {
+            if let Some(w) = w.upgrade() {
+                w.search(w.entry.text().trim().to_string());
             }
         });
         this
