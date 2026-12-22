@@ -14,6 +14,7 @@ pub mod images;
 pub mod logs;
 pub mod networks;
 pub mod preferences;
+pub mod registries;
 pub mod run_dialog;
 pub mod stats;
 pub mod tasks;

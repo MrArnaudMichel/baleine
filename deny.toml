@@ -25,6 +25,8 @@ allow = [
     "Zlib",
 ]
 confidence-threshold = 0.9
+# Mozilla's root certificates (data, used by rustls for TLS engine connections).
+exceptions = [{ crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] }]
 
 [bans]
 multiple-versions = "allow"

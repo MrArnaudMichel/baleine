@@ -183,6 +183,7 @@ impl Window {
         footer_row.append(&footer_dot);
         footer_row.append(&footer_texts);
         footer_row.append(&footer_button);
+        footer_row.append(&engine_switcher());
         footer.append(&footer_row);
         ctx.usage_label.set_xalign(0.0);
         ctx.usage_label.add_css_class("caption");
@@ -489,6 +490,38 @@ impl Window {
             }
         });
         group.add_action(&section);
+
+        // "auto", "context:<name>" or "host:<address>", from the engine switcher.
+        let target = gio::SimpleAction::new_stateful(
+            "engine",
+            Some(glib::VariantTy::STRING),
+            &current_engine_target().to_variant(),
+        );
+        let w = Rc::downgrade(self);
+        target.connect_activate(move |a, v| {
+            let (Some(w), Some(v)) = (w.upgrade(), v.and_then(|v| v.get::<String>())) else {
+                return;
+            };
+            a.set_state(&v.to_variant());
+            crate::config::update(|s| {
+                if let Some(name) = v.strip_prefix("context:") {
+                    s.connection = "context".into();
+                    s.context = name.into();
+                } else if let Some(host) = v.strip_prefix("host:") {
+                    s.connection = "host".into();
+                    s.host = host.into();
+                } else {
+                    s.connection = "auto".into();
+                }
+            });
+            w.connect();
+        });
+        // Keep the radio marks right when the connection changes elsewhere.
+        let t = target.clone();
+        widgets::add_action(&group, "engine-sync", move || {
+            t.set_state(&current_engine_target().to_variant());
+        });
+        group.add_action(&target);
         self.window.insert_action_group("win", Some(&group));
 
         if let Some(app) = self.window.application() {
@@ -877,4 +910,66 @@ impl Window {
             }
         });
     }
+}
+
+fn current_engine_target() -> String {
+    let s = crate::config::get();
+    match s.connection.as_str() {
+        "context" => format!("context:{}", s.context),
+        "host" => format!("host:{}", s.host),
+        _ => "auto".to_string(),
+    }
+}
+
+/// A footer button listing the engines Baleine can switch to: automatic
+/// detection, the Docker contexts and the detected sockets.
+fn engine_switcher() -> gtk::MenuButton {
+    let button = gtk::MenuButton::builder()
+        .icon_name("network-server-symbolic")
+        .tooltip_text(gettext("Switch Engine"))
+        .valign(gtk::Align::Center)
+        .direction(gtk::ArrowType::Up)
+        .build();
+    button.add_css_class("flat");
+    button.set_create_popup_func(|b| {
+        // The radio marks follow the state of win.engine: bring it up to date.
+        let _ = b.activate_action("win.engine-sync", None);
+        let item = |label: &str, target: String| {
+            let i = gio::MenuItem::new(Some(label), None);
+            i.set_action_and_target_value(Some("win.engine"), Some(&target.to_variant()));
+            i
+        };
+        let menu = gio::Menu::new();
+        let auto = gio::Menu::new();
+        auto.append_item(&item(&gettext("Automatic"), "auto".into()));
+        menu.append_section(None, &auto);
+        let contexts = gio::Menu::new();
+        for c in crate::engine::list_contexts() {
+            if c.name != "default" {
+                contexts.append_item(&item(&c.name, format!("context:{}", c.name)));
+            }
+        }
+        if contexts.n_items() > 0 {
+            menu.append_section(Some(&gettext("Docker Contexts")), &contexts);
+        }
+        let sockets = gio::Menu::new();
+        for (name, path) in crate::engine::existing_sockets() {
+            let addr = format!("unix://{}", path.display());
+            sockets.append_item(&item(
+                &format!("{name} — {}", path.display()),
+                format!("host:{addr}"),
+            ));
+        }
+        if sockets.n_items() > 0 {
+            menu.append_section(Some(&gettext("Detected Sockets")), &sockets);
+        }
+        let more = gio::Menu::new();
+        more.append(
+            Some(&gettext("Connection Settings…")),
+            Some("app.preferences"),
+        );
+        menu.append_section(None, &more);
+        b.set_menu_model(Some(&menu));
+    });
+    button
 }

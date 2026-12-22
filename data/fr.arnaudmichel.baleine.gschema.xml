@@ -78,7 +78,7 @@
       <summary>Order of the images list</summary>
     </key>
     <key name="log-tail" type="u">
-      <range min="10" max="100000"/>
+      <range min="0" max="100000"/>
       <default>1000</default>
       <summary>Number of log lines loaded</summary>
     </key>

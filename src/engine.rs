@@ -7,6 +7,20 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 static CLIENT: RwLock<Option<Docker>> = RwLock::new(None);
+/// Address of the connected engine (as given to `client_for_host`).
+static HOST: RwLock<Option<String>> = RwLock::new(None);
+
+/// The Unix socket of the connected engine, if it is reached through one.
+pub fn current_socket() -> Option<PathBuf> {
+    let host = HOST.read().unwrap_or_else(|e| e.into_inner()).clone()?;
+    if let Some(p) = host.strip_prefix("unix://") {
+        Some(PathBuf::from(p))
+    } else if host.starts_with('/') {
+        Some(PathBuf::from(host))
+    } else {
+        None
+    }
+}
 
 /// The shared engine client. Fails if the engine is not connected.
 pub fn docker() -> Result<Docker> {
@@ -19,6 +33,7 @@ pub fn docker() -> Result<Docker> {
 
 pub fn disconnect() {
     *CLIENT.write().unwrap_or_else(|e| e.into_inner()) = None;
+    *HOST.write().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[derive(Debug, Clone, Default)]
@@ -125,6 +140,8 @@ pub fn existing_sockets() -> Vec<(String, PathBuf)> {
 pub struct DockerContext {
     pub name: String,
     pub host: String,
+    /// ca.pem, cert.pem and key.pem of a TLS context.
+    pub tls_dir: Option<PathBuf>,
     pub description: String,
     pub current: bool,
 }
@@ -154,6 +171,7 @@ pub fn list_contexts() -> Vec<DockerContext> {
     out.push(DockerContext {
         name: "default".into(),
         host: "unix:///var/run/docker.sock".into(),
+        tls_dir: None,
         description: "Current DOCKER_HOST based configuration".into(),
         current: current == "default",
     });
@@ -177,8 +195,16 @@ pub fn list_contexts() -> Vec<DockerContext> {
                 .as_str()
                 .unwrap_or_default()
                 .to_string();
+            // `docker context create` keeps the certificates under the
+            // SHA-256 of the context name.
+            let digest =
+                gtk::glib::compute_checksum_for_string(gtk::glib::ChecksumType::Sha256, &name)
+                    .map(|d| d.to_string())
+                    .unwrap_or_default();
+            let tls = cfg.join("contexts/tls").join(digest).join("docker");
             out.push(DockerContext {
                 current: current == name,
+                tls_dir: tls.join("ca.pem").exists().then_some(tls),
                 name,
                 host,
                 description,
@@ -188,7 +214,55 @@ pub fn list_contexts() -> Vec<DockerContext> {
     out
 }
 
-fn client_for_host(host: &str) -> Result<Docker> {
+/// Where to find ca.pem, cert.pem and key.pem for a TLS connection.
+fn tls_dir(context_dir: Option<&Path>) -> Option<PathBuf> {
+    let configured = crate::config::get().tls_cert_dir;
+    let candidates = [
+        context_dir.map(Path::to_path_buf),
+        (!configured.is_empty()).then(|| PathBuf::from(configured)),
+        std::env::var_os("DOCKER_CERT_PATH").map(PathBuf::from),
+        docker_config_dir(),
+    ];
+    candidates.into_iter().flatten().find(|d| {
+        ["ca.pem", "cert.pem", "key.pem"]
+            .iter()
+            .all(|f| d.join(f).exists())
+    })
+}
+
+fn client_for_host(host: &str, context_tls: Option<&Path>) -> Result<Docker> {
+    let tls = || -> Result<Docker> {
+        let dir = tls_dir(context_tls).ok_or_else(|| {
+            anyhow!(
+                "TLS needs ca.pem, cert.pem and key.pem: set their directory in Preferences, or DOCKER_CERT_PATH"
+            )
+        })?;
+        Docker::connect_with_ssl(
+            host,
+            &dir.join("key.pem"),
+            &dir.join("cert.pem"),
+            &dir.join("ca.pem"),
+            120,
+            bollard::API_DEFAULT_VERSION,
+        )
+        .with_context(|| format!("cannot use {host}"))
+    };
+    if host.starts_with("ssh://") {
+        // Runs the ssh client: keys and known_hosts come from ~/.ssh, or
+        // from the SSH agent when its socket is available.
+        return Docker::connect_with_ssh(host, 120, bollard::API_DEFAULT_VERSION, None)
+            .with_context(|| format!("cannot use {host}"));
+    }
+    if host.starts_with("https://") {
+        return tls();
+    }
+    if host.starts_with("tcp://")
+        && (context_tls.is_some()
+            || std::env::var_os("DOCKER_TLS_VERIFY").is_some_and(|v| !v.is_empty())
+            || crate::config::get().tls_verify && tls_dir(None).is_some())
+    {
+        return tls();
+    }
     if let Some(path) = host.strip_prefix("unix://") {
         Docker::connect_with_unix(path, 120, bollard::API_DEFAULT_VERSION)
             .with_context(|| format!("cannot use socket {path}"))
@@ -204,8 +278,8 @@ fn client_for_host(host: &str) -> Result<Docker> {
     }
 }
 
-async fn try_host(host: &str) -> Result<(Docker, EngineInfo)> {
-    let docker = client_for_host(host)?;
+async fn try_host(host: &str, context_tls: Option<&Path>) -> Result<(Docker, EngineInfo)> {
+    let docker = client_for_host(host, context_tls)?;
     let docker = docker
         .negotiate_version()
         .await
@@ -278,7 +352,7 @@ fn is_permission_denied(e: &anyhow::Error) -> bool {
     }) || format!("{e:#}").contains("os error 13")
 }
 
-fn shell_quote(s: &str) -> String {
+pub fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
@@ -324,30 +398,30 @@ pub async fn enable_podman_socket() -> Result<String> {
 }
 
 pub async fn connect(req: ConnectionRequest) -> Result<EngineInfo> {
-    let mut hosts: Vec<String> = Vec::new();
+    let mut hosts: Vec<(String, Option<PathBuf>)> = Vec::new();
     match req.mode.as_str() {
-        "host" if !req.host.trim().is_empty() => hosts.push(req.host.trim().to_string()),
+        "host" if !req.host.trim().is_empty() => hosts.push((req.host.trim().to_string(), None)),
         "context" if !req.context.is_empty() => {
             let ctx = list_contexts()
                 .into_iter()
                 .find(|c| c.name == req.context)
                 .ok_or_else(|| anyhow!("Docker context “{}” not found", req.context))?;
-            hosts.push(ctx.host);
+            hosts.push((ctx.host, ctx.tls_dir));
         }
         _ => {
             if let Ok(h) = std::env::var("DOCKER_HOST")
                 && !h.is_empty()
             {
-                hosts.push(h);
+                hosts.push((h, None));
             }
             if let Some(ctx) = list_contexts()
                 .into_iter()
                 .find(|c| c.current && c.name != "default")
             {
-                hosts.push(ctx.host);
+                hosts.push((ctx.host, ctx.tls_dir));
             }
             for (_, p) in existing_sockets() {
-                hosts.push(format!("unix://{}", p.display()));
+                hosts.push((format!("unix://{}", p.display()), None));
             }
         }
     }
@@ -359,10 +433,11 @@ pub async fn connect(req: ConnectionRequest) -> Result<EngineInfo> {
     }
     let mut last_err = None;
     let mut denied = None;
-    for host in hosts {
-        match try_host(&host).await {
+    for (host, tls) in hosts {
+        match try_host(&host, tls.as_deref()).await {
             Ok((docker, info)) => {
                 *CLIENT.write().unwrap_or_else(|e| e.into_inner()) = Some(docker);
+                *HOST.write().unwrap_or_else(|e| e.into_inner()) = Some(host.clone());
                 return Ok(info);
             }
             Err(e) => {

@@ -180,6 +180,7 @@ pub fn pull_image(reference: String) -> async_channel::Receiver<Progress> {
             }
         };
         let (image, tag) = split_reference(&reference);
+        let creds = registry::credentials_for(&image).await;
         let mut s = d.create_image(
             Some(qp::CreateImageOptions {
                 from_image: Some(image),
@@ -187,7 +188,7 @@ pub fn pull_image(reference: String) -> async_channel::Receiver<Progress> {
                 ..Default::default()
             }),
             None,
-            None,
+            creds,
         );
         while let Some(item) = s.next().await {
             let p = match item {
@@ -228,7 +229,7 @@ pub fn push_image(reference: String) -> async_channel::Receiver<Progress> {
             }
         };
         let (image, tag) = split_reference(&reference);
-        let creds = registry_credentials(&image);
+        let creds = registry::credentials_for(&image).await;
         let mut s = d.push_image(
             &image,
             Some(qp::PushImageOptions {
@@ -264,36 +265,6 @@ pub fn push_image(reference: String) -> async_channel::Receiver<Progress> {
         }
         let _ = tx.send(Progress::Done).await;
     })
-}
-
-/// Credentials from `~/.docker/config.json` (only inline "auth" entries;
-/// credential helpers live outside the sandbox).
-pub(super) fn registry_credentials(image: &str) -> Option<bollard::auth::DockerCredentials> {
-    let registry = match image.split_once('/') {
-        Some((first, _)) if first.contains('.') || first.contains(':') || first == "localhost" => {
-            first.to_string()
-        }
-        _ => "https://index.docker.io/v1/".to_string(),
-    };
-    let home = std::env::var_os("HOME")?;
-    let cfg =
-        std::fs::read_to_string(std::path::Path::new(&home).join(".docker/config.json")).ok()?;
-    let v: serde_json::Value = serde_json::from_str(&cfg).ok()?;
-    let auth = v["auths"][&registry]["auth"].as_str()?;
-    use base64_decode as b64;
-    let decoded = b64(auth)?;
-    let (user, pass) = decoded.split_once(':')?;
-    Some(bollard::auth::DockerCredentials {
-        username: Some(user.to_string()),
-        password: Some(pass.to_string()),
-        serveraddress: Some(registry),
-        ..Default::default()
-    })
-}
-
-pub(super) fn base64_decode(s: &str) -> Option<String> {
-    let bytes = gtk::glib::base64_decode(s);
-    String::from_utf8(bytes).ok()
 }
 
 #[derive(Debug, Clone)]

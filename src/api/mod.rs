@@ -14,6 +14,7 @@ mod exec;
 mod files;
 mod images;
 mod networks;
+pub mod registry;
 mod run;
 mod stats;
 mod system;
@@ -332,6 +333,22 @@ mod live {
             remove_image("docker.io/library/busybox:latest".into(), true)
                 .await
                 .unwrap();
+        });
+    }
+
+    #[test]
+    #[ignore]
+    fn login_rejects_wrong_credentials() {
+        rt().block_on(async {
+            connect().await;
+            let r = registry::login(
+                "docker.io".into(),
+                "baleine-no-such-user-0".into(),
+                "wrong".into(),
+            )
+            .await;
+            let e = r.expect_err("wrong credentials must fail");
+            assert!(format!("{e:#}").contains("login failed"), "{e:#}");
         });
     }
 }

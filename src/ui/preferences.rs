@@ -111,6 +111,7 @@ pub fn open(ctx: &Rc<Ctx>) {
     // ── Engine ──
     let eng = adw::PreferencesPage::builder()
         .title(gettext("Engine"))
+        .name("engine")
         .icon_name("engine-symbolic")
         .build();
     let conn = adw::PreferencesGroup::builder()
@@ -144,18 +145,46 @@ pub fn open(ctx: &Rc<Ctx>) {
     conn.add(&context_row);
     let host = adw::EntryRow::builder()
         .title(gettext(
-            "Address (unix:///path/to/socket or tcp://host:2375)",
+            "Address (unix://, tcp://host:2376, https:// or ssh://user@host)",
         ))
         .text(&s.host)
         .show_apply_button(true)
         .build();
     conn.add(&host);
+    let tls = adw::SwitchRow::builder()
+        .title(gettext("Use TLS for tcp:// addresses"))
+        .subtitle(gettext("With the certificates of the directory below"))
+        .active(s.tls_verify)
+        .build();
+    conn.add(&tls);
+    let cert_dir = adw::EntryRow::builder()
+        .title(gettext("Certificate directory (ca.pem, cert.pem, key.pem)"))
+        .text(&s.tls_cert_dir)
+        .show_apply_button(true)
+        .build();
+    conn.add(&cert_dir);
+    let c = ctx.clone();
+    tls.connect_active_notify(move |r| {
+        let v = r.is_active();
+        config::update(|s| s.tls_verify = v);
+        c.reconnect();
+    });
+    let c = ctx.clone();
+    cert_dir.connect_apply(move |e| {
+        let v = e.text().trim().to_string();
+        config::update(|s| s.tls_cert_dir = v);
+        c.reconnect();
+    });
     let update_visibility = {
         let context_row = context_row.clone();
         let host = host.clone();
+        let tls = tls.clone();
+        let cert_dir = cert_dir.clone();
         move |m: u32| {
             context_row.set_visible(m == 1);
             host.set_visible(m == 2);
+            tls.set_visible(m == 2);
+            cert_dir.set_visible(m == 2);
         }
     };
     update_visibility(mode.selected());
@@ -266,6 +295,7 @@ pub fn open(ctx: &Rc<Ctx>) {
         .build();
     eng.add(&resources);
     dialog.add(&eng);
+    dialog.add(&super::registries::page(ctx));
 
     dialog.present(Some(&ctx.window));
 }
