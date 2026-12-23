@@ -829,4 +829,5 @@ TRANSLATIONS = {
     "Logs, terminal, file browser and resource charts for each container": "Registros, terminal, explorador de archivos y gráficos de recursos para cada contenedor",
     "Pull, push, build, save and load images, and search Docker Hub": "Descargar, publicar, construir, guardar y cargar imágenes, y buscar en Docker Hub",
     "Docker contexts, rootless Docker and Podman": "Contextos de Docker, Docker sin root y Podman",
+    "Names start with a letter or digit and contain only letters, digits, “_”, “.” and “-”, without spaces": "Los nombres empiezan por una letra o un dígito y solo contienen letras, dígitos, «_», «.» y «-», sin espacios",
 }

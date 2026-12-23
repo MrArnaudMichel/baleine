@@ -101,9 +101,27 @@ pub(crate) fn error_message(status: u16, body: &str) -> String {
         .unwrap_or_else(|| format!("HTTP {status}"))
 }
 
+/// Whether the engines accept `name` for a container or a volume: Docker
+/// and Podman require `[a-zA-Z0-9][a-zA-Z0-9_.-]*`, so no spaces.
+pub fn valid_name(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars.next().is_some_and(|c| c.is_ascii_alphanumeric())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn names() {
+        assert!(valid_name("web-1"));
+        assert!(valid_name("a.b_c"));
+        assert!(!valid_name("Website demo"));
+        assert!(!valid_name("-web"));
+        assert!(!valid_name("café"));
+        assert!(!valid_name(""));
+    }
 
     #[test]
     fn words() {

@@ -1014,6 +1014,11 @@ impl ContainersPage {
                     )
                     .await
                     {
+                        if !api::valid_name(new.trim()) {
+                            ctx.toast(&super::run_dialog::name_rule());
+                            return;
+                        }
+                        let new = new.trim().to_string();
                         ctx.act(
                             gettext("Cannot rename container"),
                             api::rename_container(id, new),

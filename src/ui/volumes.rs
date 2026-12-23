@@ -419,6 +419,12 @@ impl VolumesPage {
             )
             .await
             {
+                // Empty: the engine picks a random name.
+                let name = name.trim().to_string();
+                if !name.is_empty() && !api::valid_name(&name) {
+                    ctx.toast(&super::run_dialog::name_rule());
+                    return;
+                }
                 ctx.act(
                     gettext("Cannot create volume"),
                     async move {
@@ -578,6 +584,11 @@ fn clone(ctx: &Rc<Ctx>, volume: String) {
         else {
             return;
         };
+        let target = target.trim().to_string();
+        if !api::valid_name(&target) {
+            ctx.toast(&super::run_dialog::name_rule());
+            return;
+        }
         let c2 = ctx.clone();
         ctx.spawn_task(
             gettext("Cannot clone the volume"),

@@ -163,6 +163,18 @@ impl RunDialog {
             .build();
         general.add(&image_row);
         general.add(&name);
+        // Engines reject names with spaces or accents: say so while typing.
+        name.connect_changed(|row| {
+            let t = row.text();
+            let t = t.trim();
+            if t.is_empty() || api::valid_name(t) {
+                row.remove_css_class("error");
+                row.set_tooltip_text(None);
+            } else {
+                row.add_css_class("error");
+                row.set_tooltip_text(Some(&name_rule()));
+            }
+        });
         page.add(&general);
 
         let ports_group = adw::PreferencesGroup::builder()
@@ -736,6 +748,13 @@ impl RunDialog {
             self.image.grab_focus();
             return;
         }
+        let name = opts.name.trim();
+        if !name.is_empty() && !api::valid_name(name) {
+            self.name.add_css_class("error");
+            self.name.grab_focus();
+            self.ctx.toast(&name_rule());
+            return;
+        }
         self.run_button.set_sensitive(false);
         let spinner = adw::Spinner::new();
         self.run_button.set_child(Some(&spinner));
@@ -779,4 +798,9 @@ impl RunDialog {
             }
         });
     }
+}
+
+/// What the engines accept as a container name.
+pub fn name_rule() -> String {
+    gettext("Names start with a letter or digit and contain only letters, digits, “_”, “.” and “-”, without spaces")
 }

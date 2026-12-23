@@ -829,4 +829,5 @@ TRANSLATIONS = {
     "Logs, terminal, file browser and resource charts for each container": "每个容器的日志、终端、文件浏览器和资源图表",
     "Pull, push, build, save and load images, and search Docker Hub": "拉取、推送、构建、保存和加载镜像，并搜索 Docker Hub",
     "Docker contexts, rootless Docker and Podman": "Docker 上下文、无 root Docker 和 Podman",
+    "Names start with a letter or digit and contain only letters, digits, “_”, “.” and “-”, without spaces": "名称须以字母或数字开头，只能包含字母、数字、“_”、“.”和“-”，不能有空格",
 }

@@ -25,6 +25,11 @@ pub fn run() -> glib::ExitCode {
         .application_id(crate::APP_ID)
         .resource_base_path("/fr/arnaudmichel/baleine")
         .build();
+    // Screenshot runs get their own instance instead of handing over to a
+    // Baleine already open.
+    if std::env::var_os("BALEINE_SHOTS").is_some() {
+        app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
+    }
 
     app.connect_startup(|_| {
         let provider = gtk::CssProvider::new();

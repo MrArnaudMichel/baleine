@@ -161,7 +161,7 @@ impl Ctx {
     pub fn error(&self, context: &str, err: &anyhow::Error) {
         let full = format!("{err:#}");
         eprintln!("baleine: {context}: {full}");
-        let first = full.lines().next().unwrap_or_default();
+        let first = short_error(full.lines().next().unwrap_or_default());
         let short: String = if first.chars().count() > 90 {
             format!("{}…", first.chars().take(90).collect::<String>())
         } else {
@@ -380,5 +380,35 @@ impl Ctx {
                 eprintln!("baleine: cannot open uri: {e}");
             }
         });
+    }
+}
+
+/// The part of an engine error worth a toast: without bollard's "Docker
+/// responded with status code 500:" (said of Podman too) nor the stages
+/// Podman prefixes ("container create: running container create option:").
+fn short_error(line: &str) -> &str {
+    let mut s = line;
+    if let Some(rest) = s.strip_prefix("Docker responded with status code ")
+        && let Some((_, msg)) = rest.split_once(": ")
+    {
+        s = msg;
+    }
+    for prefix in ["container create: ", "running container create option: "] {
+        s = s.strip_prefix(prefix).unwrap_or(s);
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn short_errors() {
+        assert_eq!(
+            super::short_error(
+                "Docker responded with status code 500: container create: running container create option: names must match [a-zA-Z0-9][a-zA-Z0-9_.-]*: invalid argument"
+            ),
+            "names must match [a-zA-Z0-9][a-zA-Z0-9_.-]*: invalid argument"
+        );
+        assert_eq!(super::short_error("No such container"), "No such container");
     }
 }
