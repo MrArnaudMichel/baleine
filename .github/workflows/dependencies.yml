@@ -16,12 +16,12 @@ jobs:
   cargo-deny:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - uses: EmbarkStudios/cargo-deny-action@v2
   cargo-sources:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
       - name: build-aux/cargo-sources.json matches Cargo.lock
         run: |
           cargo xtask cargo-sources /tmp/cargo-sources.json
