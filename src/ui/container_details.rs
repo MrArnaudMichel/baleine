@@ -9,7 +9,7 @@ use crate::api::{self, Container, ContainerAction};
 use crate::format;
 use adw::prelude::*;
 use bollard::models::ContainerInspectResponse;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::glib;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -47,6 +47,21 @@ pub fn open(ctx: &Rc<Ctx>, c: &Container, tab: Option<&str>) {
         d.stack.set_visible_child_name(tab);
     }
     ctx.push_owned(&d.page.clone(), d);
+}
+
+/// Open a container known only by its ID (or name), as from a notification.
+pub fn open_id(ctx: &Rc<Ctx>, id: String, tab: Option<&'static str>) {
+    let c = ctx.clone();
+    ctx.spawn(
+        gettext("Cannot open the container"),
+        api::list_containers(),
+        move |list| {
+            match list.iter().find(|x| x.id == id || x.name == id) {
+                Some(x) => open(&c, x, tab),
+                None => c.toast(&gettext("The container no longer exists")),
+            }
+        },
+    );
 }
 
 impl ContainerDetails {
@@ -112,7 +127,7 @@ impl ContainerDetails {
         let _ = title;
 
         let logs = LogsView::new(ctx.clone(), &c.id, &c.name);
-        let stats = StatsView::new(&c.id);
+        let stats = StatsView::new(&ctx, &c.id);
         let terminal = TerminalView::new(ctx.clone(), &c.id);
         let files = FilesView::new(ctx.clone(), &c.id);
         let overview = adw::PreferencesPage::new();
@@ -145,19 +160,72 @@ impl ContainerDetails {
             &stats.widget,
             Some("stats"),
             &gettext("Stats"),
-            "utilities-system-monitor-symbolic",
+            "chart-symbolic",
         );
         toolbar.set_content(Some(&stack));
+
+        // Shortcuts of this page: tabs and actions.
+        let keys = gtk::ShortcutController::new();
+        keys.set_scope(gtk::ShortcutScope::Global);
+        for (i, tab) in ["logs", "inspect", "exec", "files", "stats"]
+            .iter()
+            .enumerate()
+        {
+            let (stack, page) = (stack.clone(), page.clone());
+            widgets::shortcut(&keys, &format!("<Control>{}", i + 1), move || {
+                if page.is_mapped() {
+                    stack.set_visible_child_name(tab);
+                }
+            });
+        }
+        for (accel, button) in [
+            ("<Control><Shift>s", toggle.clone().upcast::<gtk::Button>()),
+            ("<Control><Shift>p", pause.clone()),
+            ("<Control><Shift>r", restart.clone()),
+            ("<Control>Delete", delete.clone()),
+        ] {
+            let page = page.clone();
+            widgets::shortcut(&keys, accel, move || {
+                if page.is_mapped() && button.is_sensitive() && button.is_visible() {
+                    button.emit_clicked();
+                }
+            });
+        }
+        page.add_controller(keys);
 
         // Narrow windows: move the switcher to the bottom.
         let bottom = adw::ViewSwitcherBar::builder().stack(&stack).build();
         toolbar.add_bottom_bar(&bottom);
-        let bp = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 720sp").unwrap());
-        bp.add_setter(&switcher, "visible", Some(&false.to_value()));
-        bp.add_setter(&bottom, "reveal", Some(&true.to_value()));
-        bp.add_setter(&image_button, "visible", Some(&false.to_value()));
-        bp.add_setter(&ports_box, "visible", Some(&false.to_value()));
-        ctx.window.add_breakpoint(bp);
+        {
+            let switcher = switcher.downgrade();
+            let bottom = bottom.downgrade();
+            let image_button = image_button.downgrade();
+            let ports_box = ports_box.downgrade();
+            let pause = pause.downgrade();
+            let toggle = toggle.downgrade();
+            ctx.on_layout(move |l| {
+                let (Some(switcher), Some(bottom), Some(image_button), Some(ports_box), Some(pause), Some(toggle)) = (
+                    switcher.upgrade(),
+                    bottom.upgrade(),
+                    image_button.upgrade(),
+                    ports_box.upgrade(),
+                    pause.upgrade(),
+                    toggle.upgrade(),
+                ) else {
+                    return false;
+                };
+                let medium = l >= super::Layout::Medium;
+                switcher.set_visible(!medium);
+                bottom.set_reveal(medium);
+                image_button.set_visible(!medium);
+                ports_box.set_visible(!medium);
+                // Phones: fewer buttons in the strip (Pause stays in the
+                // shortcuts), and Start/Stop without its label.
+                pause.set_visible(l < super::Layout::Narrow);
+                widgets::compact(&toggle, l >= super::Layout::Narrow);
+                true
+            });
+        }
 
         let this = Rc::new(Self {
             page,
@@ -341,6 +409,8 @@ impl ContainerDetails {
                 })
                 .build(),
         ));
+        // The new content brings its label back: hide it again on phones.
+        widgets::compact(&self.toggle, self.ctx.layout() >= super::Layout::Narrow);
         if active {
             self.toggle.remove_css_class("suggested-action");
         } else {
@@ -545,7 +615,7 @@ impl ContainerDetails {
         if self.running.get() {
             let row = adw::ButtonRow::builder()
                 .title(gettext("Show Processes"))
-                .start_icon_name("utilities-system-monitor-symbolic")
+                .start_icon_name("chart-symbolic")
                 .build();
             let ctx = self.ctx.clone();
             let id = self.id.clone();
@@ -608,13 +678,18 @@ impl ContainerDetails {
                     if k.ends_with("/tcp") {
                         let url = format!("http://localhost:{hp}");
                         let open = widgets::icon_button(
-                            "web-browser-symbolic",
+                            "adw-external-link-symbolic",
                             &gettext("Open in Browser"),
                         );
                         let ctx = self.ctx.clone();
                         open.connect_clicked(move |_| ctx.open_uri(&url));
                         row.add_suffix(&open);
                     }
+                    row.add_suffix(&widgets::copy_button(
+                        &self.ctx,
+                        &format!("localhost:{hp}"),
+                        &gettext("Copy Address"),
+                    ));
                     g.add(&row);
                 }
             }
@@ -670,6 +745,13 @@ impl ContainerDetails {
                     .subtitle_selectable(true)
                     .build();
                 row.add_prefix(&gtk::Image::from_icon_name("network-symbolic"));
+                if !ip.is_empty() {
+                    row.add_suffix(&widgets::copy_button(
+                        &self.ctx,
+                        &ip,
+                        &gettext("Copy IP Address"),
+                    ));
+                }
                 g.add(&row);
             }
             self.add_group(&g);
@@ -683,7 +765,7 @@ impl ContainerDetails {
                 .build();
             let exp = adw::ExpanderRow::builder()
                 .use_markup(false)
-                .title(gettext("{} variables").replace("{}", &env.len().to_string()))
+                .title(ngettext("{} variable", "{} variables", env.len() as u32).replace("{}", &env.len().to_string()))
                 .build();
             for e in env {
                 let (k, v) = e.split_once('=').unwrap_or((&e, ""));
@@ -701,7 +783,7 @@ impl ContainerDetails {
                 .build();
             let exp = adw::ExpanderRow::builder()
                 .use_markup(false)
-                .title(gettext("{} labels").replace("{}", &labels.len().to_string()))
+                .title(ngettext("{} label", "{} labels", labels.len() as u32).replace("{}", &labels.len().to_string()))
                 .build();
             let mut l: Vec<_> = labels.into_iter().collect();
             l.sort();

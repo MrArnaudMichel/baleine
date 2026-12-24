@@ -1,0 +1,23 @@
+# Flag, on every pull request to main, a release that the Release workflow
+# would refuse after the merge: Cargo.toml version, metainfo <release> (date,
+# notes) and CHANGELOG.md out of step, or a version already tagged or released.
+name: Release guard
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # existing tags
+      - name: Check the release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cargo xtask release --verify

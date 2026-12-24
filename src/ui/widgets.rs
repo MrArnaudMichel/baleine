@@ -2,6 +2,7 @@
 
 use adw::prelude::*;
 use gettextrs::gettext;
+use std::rc::Rc;
 use gtk::gio;
 
 pub fn icon_button(icon: &str, tooltip: &str) -> gtk::Button {
@@ -11,6 +12,15 @@ pub fn icon_button(icon: &str, tooltip: &str) -> gtk::Button {
     b.set_valign(gtk::Align::Center);
     b.update_property(&[gtk::accessible::Property::Label(tooltip)]);
     b
+}
+
+/// Give an icon-only button its tooltip as accessible name: GTK uses a
+/// tooltip only as the description, and screen readers would announce
+/// "button" alone.
+pub fn a11y_from_tooltip(w: &(impl IsA<gtk::Widget> + IsA<gtk::Accessible>)) {
+    if let Some(t) = w.tooltip_text() {
+        w.update_property(&[gtk::accessible::Property::Label(&t)]);
+    }
 }
 
 pub fn pill_button(label: &str, suggested: bool) -> gtk::Button {
@@ -41,6 +51,18 @@ pub fn status_dot(class: &str) -> gtk::Image {
     i.add_css_class("status-dot");
     i.add_css_class(class);
     i.set_valign(gtk::Align::Center);
+    // The color alone carries the state: say it in words too.
+    let state = match class {
+        "status-running" => gettext("Running"),
+        "status-paused" => gettext("Paused"),
+        "status-restarting" => gettext("Restarting"),
+        "status-created" => gettext("Created"),
+        "status-unhealthy" => gettext("Unhealthy"),
+        "status-dead" => gettext("Dead"),
+        _ => gettext("Stopped"),
+    };
+    i.set_tooltip_text(Some(&state));
+    i.update_property(&[gtk::accessible::Property::Label(&state)]);
     i
 }
 
@@ -165,6 +187,7 @@ pub fn search_bar(
         .icon_name("system-search-symbolic")
         .tooltip_text(gettext("Search"))
         .build();
+    a11y_from_tooltip(&toggle);
     toggle
         .bind_property("active", &bar, "search-mode-enabled")
         .bidirectional()
@@ -226,6 +249,7 @@ pub fn menu_button(menu: &gio::Menu, tooltip: &str) -> gtk::MenuButton {
         .valign(gtk::Align::Center)
         .build();
     b.add_css_class("flat");
+    a11y_from_tooltip(&b);
     b
 }
 
@@ -249,6 +273,38 @@ pub fn placeholder_row(text: &str) -> gtk::ListBoxRow {
 
     gtk::ListBoxRow::builder()
         .child(&l)
+        .activatable(false)
+        .selectable(false)
+        .build()
+}
+
+/// A flat "Copy" button for the suffix of a row.
+pub fn copy_button(ctx: &Rc<super::Ctx>, value: &str, tooltip: &str) -> gtk::Button {
+    let b = icon_button("edit-copy-symbolic", tooltip);
+    let ctx = ctx.clone();
+    let v = value.to_string();
+    b.connect_clicked(move |_| ctx.copy(&v));
+    b
+}
+
+/// A list row saying that the filters hide everything, with a button that
+/// clears them.
+pub fn no_match_row(text: &str, clear: impl Fn() + 'static) -> gtk::ListBoxRow {
+    let b = vbox(12);
+    b.set_margin_top(18);
+    b.set_margin_bottom(18);
+    let l = gtk::Label::new(Some(text));
+    l.add_css_class("dim-label");
+    l.set_wrap(true);
+    l.set_justify(gtk::Justification::Center);
+    let button = gtk::Button::with_mnemonic(&gettext("_Clear Filters"));
+    button.add_css_class("pill");
+    button.set_halign(gtk::Align::Center);
+    button.connect_clicked(move |_| clear());
+    b.append(&l);
+    b.append(&button);
+    gtk::ListBoxRow::builder()
+        .child(&b)
         .activatable(false)
         .selectable(false)
         .build()
@@ -283,4 +339,93 @@ pub fn plain_row(title: &str, subtitle: &str) -> adw::ActionRow {
     row.set_title(title);
     row.set_subtitle(subtitle);
     row
+}
+
+/// A header bar button with a menu of radio items for the stateful string
+/// action `action` (for example "containers.sort").
+pub fn sort_button(choices: &[(String, &str)], action: &str) -> gtk::MenuButton {
+    let menu = gio::Menu::new();
+    for (label, value) in choices {
+        let item = gio::MenuItem::new(Some(label), None);
+        item.set_action_and_target_value(Some(action), Some(&value.to_variant()));
+        menu.append_item(&item);
+    }
+    let section = gio::Menu::new();
+    section.append_section(Some(&gettextrs::gettext("Sort By")), &menu);
+    let b = gtk::MenuButton::builder()
+        .icon_name("view-sort-descending-symbolic")
+        .menu_model(&section)
+        .tooltip_text(gettextrs::gettext("Sort"))
+        .build();
+    a11y_from_tooltip(&b);
+    b
+}
+
+/// Add a keyboard shortcut (`accel` as in "<Control>k") to `controller`.
+pub fn shortcut(controller: &gtk::ShortcutController, accel: &str, f: impl Fn() + 'static) {
+    let Some(trigger) = gtk::ShortcutTrigger::parse_string(accel) else {
+        eprintln!("baleine: bad accelerator {accel}");
+        return;
+    };
+    let action = gtk::CallbackAction::new(move |_, _| {
+        f();
+        gtk::glib::Propagation::Stop
+    });
+    controller.add_shortcut(gtk::Shortcut::new(Some(trigger), Some(action)));
+}
+
+/// Show only the icon of a [`labeled_button`] (`compact`), or icon and
+/// label. The label is hidden, not removed, so code changing it still works.
+pub fn compact(button: &gtk::Button, compact: bool) {
+    let Some(content) = button.child().and_downcast::<adw::ButtonContent>() else {
+        return;
+    };
+    fn labels(w: &gtk::Widget, visible: bool) {
+        let mut child = w.first_child();
+        while let Some(c) = child {
+            if c.is::<gtk::Label>() {
+                c.set_visible(visible);
+            } else {
+                labels(&c, visible);
+            }
+            child = c.next_sibling();
+        }
+    }
+    labels(content.upcast_ref(), !compact);
+    let label = content.label().replace('_', "");
+    if compact && button.tooltip_text().is_none() {
+        button.set_tooltip_text(Some(&label));
+    }
+    // A hidden label no longer names the button for screen readers.
+    button.update_property(&[gtk::accessible::Property::Label(&label)]);
+}
+
+/// On phones, hide the page title and less used header buttons, so that the
+/// header bar fits in 360 px.
+pub fn narrow_header(ctx: &super::Ctx, header: &adw::HeaderBar, hide: &[gtk::Widget]) {
+    let header = header.downgrade();
+    let hide: Vec<_> = hide.iter().map(|w| w.downgrade()).collect();
+    ctx.on_layout(move |l| {
+        let Some(header) = header.upgrade() else { return false };
+        let narrow = l >= super::Layout::Narrow;
+        header.set_show_title(!narrow);
+        for w in hide.iter().filter_map(|w| w.upgrade()) {
+            w.set_visible(!narrow);
+        }
+        true
+    });
+}
+
+/// Lay `b` out vertically on phones (buttons side by side do not fit).
+pub fn stack_on_narrow(ctx: &super::Ctx, b: &gtk::Box) {
+    let b = b.downgrade();
+    ctx.on_layout(move |l| {
+        let Some(b) = b.upgrade() else { return false };
+        b.set_orientation(if l >= super::Layout::Narrow {
+            gtk::Orientation::Vertical
+        } else {
+            gtk::Orientation::Horizontal
+        });
+        true
+    });
 }

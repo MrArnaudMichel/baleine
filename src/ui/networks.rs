@@ -3,7 +3,7 @@
 use super::{Ctx, dialogs, widgets};
 use crate::api::{self, NetworkItem};
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -17,6 +17,7 @@ pub struct NetworksPage {
     list: gtk::ListBox,
     items: RefCell<Vec<NetworkItem>>,
     loaded: Cell<bool>,
+    selection: Rc<super::selection::Selection>,
 }
 
 impl NetworksPage {
@@ -31,7 +32,9 @@ impl NetworksPage {
             .menu_model(&menu)
             .tooltip_text(gettext("More actions"))
             .build();
+        widgets::a11y_from_tooltip(&more);
         header.pack_end(&more);
+        let selection = super::selection::Selection::new(&ctx, &header, &toolbar);
         let (search_bar, search) =
             widgets::search_bar(&header, &toolbar, &gettext("Search networks"));
 
@@ -43,6 +46,7 @@ impl NetworksPage {
         stack.add_named(&widgets::page_body(&body), Some("list"));
         toolbar.set_content(Some(&stack));
 
+        widgets::narrow_header(&ctx, &header, &[]);
         let this = Rc::new(Self {
             page,
             search_bar,
@@ -52,6 +56,31 @@ impl NetworksPage {
             list,
             items: RefCell::new(Vec::new()),
             loaded: Cell::new(false),
+            selection,
+        });
+        {
+            let w = Rc::downgrade(&this);
+            let create = create.clone();
+            ctx.on_layout(move |l| {
+                let Some(w) = w.upgrade() else { return false };
+                widgets::compact(&create, l >= super::Layout::Narrow);
+                if w.loaded.get() {
+                    w.rebuild();
+                }
+                true
+            });
+        }
+        let w = Rc::downgrade(&this);
+        this.selection.connect_changed(move || {
+            if let Some(w) = w.upgrade() {
+                w.rebuild();
+            }
+        });
+        let w = Rc::downgrade(&this);
+        this.selection.delete.connect_clicked(move |_| {
+            if let Some(w) = w.upgrade() {
+                w.delete_selected();
+            }
         });
         let w = Rc::downgrade(&this);
         create.connect_clicked(move |_| {
@@ -78,7 +107,7 @@ impl NetworksPage {
                         gettext("Cannot remove networks"),
                         api::prune_networks(),
                         move |n| {
-                            c2.toast(&gettext("{} networks removed").replace("{}", &n.to_string()));
+                            c2.toast(&ngettext("{} network removed", "{} networks removed", n as u32).replace("{}", &n.to_string()));
                             c2.schedule_refresh();
                         },
                     );
@@ -121,6 +150,7 @@ impl NetworksPage {
             move |items| {
                 if let Some(w) = w.upgrade() {
                     w.loaded.set(true);
+                    w.selection.retain(|id| items.iter().any(|n| n.id == id));
                     *w.items.borrow_mut() = items;
                     w.rebuild();
                 }
@@ -128,10 +158,91 @@ impl NetworksPage {
         );
     }
 
+    fn delete_selected(self: &Rc<Self>) {
+        let ids: Vec<String> = {
+            let selected = self.selection.ids();
+            self.items
+                .borrow()
+                .iter()
+                .filter(|n| !n.is_builtin() && selected.contains(&n.id))
+                .map(|n| n.id.clone())
+                .collect()
+        };
+        if ids.is_empty() {
+            return;
+        }
+        // Networks with connected containers cannot be deleted.
+        let (ids, kept): (Vec<String>, usize) = {
+            let items = self.items.borrow();
+            let free: Vec<String> = ids
+                .iter()
+                .filter(|id| {
+                    items
+                        .iter()
+                        .any(|n| &n.id == *id && n.containers.is_empty())
+                })
+                .cloned()
+                .collect();
+            let kept = ids.len() - free.len();
+            (free, kept)
+        };
+        let w = Rc::downgrade(self);
+        let ctx = self.ctx.clone();
+        glib::spawn_future_local(async move {
+            let n = ids.len();
+            let mut body = ngettext(
+                "{} network will be deleted.",
+                "{} networks will be deleted.",
+                n as u32,
+            )
+            .replace("{}", &n.to_string());
+            if kept > 0 {
+                body.push(' ');
+                body.push_str(
+                    &ngettext(
+                        "{} network with connected containers will be kept.",
+                        "{} networks with connected containers will be kept.",
+                        kept as u32,
+                    )
+                    .replace("{}", &kept.to_string()),
+                );
+            }
+            if !ctx
+                .confirm(
+                    &gettext("Delete Networks?"),
+                    &body,
+                    &gettext("Delete"),
+                    true,
+                )
+                .await
+            {
+                return;
+            }
+            ctx.act(
+                gettext("Cannot delete some networks"),
+                async move {
+                    let results =
+                        futures_util::future::join_all(ids.into_iter().map(api::remove_network))
+                            .await;
+                    results.into_iter().collect::<anyhow::Result<Vec<_>>>()?;
+                    Ok(())
+                },
+                Some(
+                    ngettext("{} network deleted", "{} networks deleted", n as u32)
+                        .replace("{}", &n.to_string()),
+                ),
+            );
+            if let Some(w) = w.upgrade() {
+                w.selection.finish();
+            }
+        });
+    }
+
     fn rebuild(self: &Rc<Self>) {
         self.stack.set_visible_child_name("list");
         widgets::clear_list(&self.list);
         let q = self.search.text().to_lowercase();
+        self.selection.begin();
         for n in self.items.borrow().iter() {
             if !q.is_empty() && !n.name.to_lowercase().contains(&q) && !n.subnet.contains(&q) {
                 continue;
@@ -150,18 +261,33 @@ impl NetworksPage {
             row.set_use_markup(false);
             row.set_title(&n.name);
             row.set_subtitle(&sub.join("  ·  "));
-            row.add_prefix(&gtk::Image::from_icon_name("network-symbolic"));
-            if n.is_builtin() {
-                row.add_suffix(&widgets::chip(&gettext("System"), Some("chip-neutral")));
+            // ExpanderRow adds prefixes after the previous ones (ActionRow
+            // before): the check box goes first. Built-in networks cannot
+            // be deleted.
+            if self.selection.active() && !n.is_builtin() {
+                row.add_prefix(&self.selection.check(&n.id));
             }
-            row.add_suffix(&widgets::chip(
-                &gettext("{} containers").replace("{}", &n.containers.len().to_string()),
-                Some(if n.containers.is_empty() {
-                    "chip-neutral"
-                } else {
-                    "chip-success"
-                }),
-            ));
+            row.add_prefix(&gtk::Image::from_icon_name("network-symbolic"));
+            let narrow = self.ctx.layout() >= super::Layout::Narrow;
+            let count = ngettext("{} container", "{} containers", n.containers.len() as u32)
+                .replace("{}", &n.containers.len().to_string());
+            if narrow {
+                // Phones: the chips move into the subtitle.
+                sub.push(count.clone());
+                row.set_subtitle(&sub.join("  ·  "));
+            } else {
+                if n.is_builtin() {
+                    row.add_suffix(&widgets::chip(&gettext("System"), Some("chip-neutral")));
+                }
+                row.add_suffix(&widgets::chip(
+                    &count,
+                    Some(if n.containers.is_empty() {
+                        "chip-neutral"
+                    } else {
+                        "chip-success"
+                    }),
+                ));
+            }
             let connect =
                 widgets::icon_button("list-add-symbolic", &gettext("Connect a container"));
             let w = Rc::downgrade(self);
@@ -180,7 +306,9 @@ impl NetworksPage {
             inspect.connect_clicked(move |_| {
                 dialogs::show_inspect(&ctx, name.clone(), api::inspect_network_json(id.clone()))
             });
-            row.add_suffix(&inspect);
+            if !narrow {
+                row.add_suffix(&inspect);
+            }
             if !n.is_builtin() {
                 let delete = widgets::icon_button("user-trash-symbolic", &gettext("Delete"));
                 let ctx = self.ctx.clone();
@@ -231,6 +359,17 @@ impl NetworksPage {
                 row.add_row(&r);
             }
             self.list.append(&row);
+        }
+        if self.list.first_child().is_none() && !q.is_empty() {
+            let w = Rc::downgrade(self);
+            self.list.append(&widgets::no_match_row(
+                &gettext("No networks match the search"),
+                move || {
+                    if let Some(w) = w.upgrade() {
+                        w.search.set_text("");
+                    }
+                },
+            ));
         }
     }
 

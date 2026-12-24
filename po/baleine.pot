@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: baleine\n"
 "Report-Msgid-Bugs-To: https://github.com/MrArnaudMichel/baleine/issues\n"
-"POT-Creation-Date: 2026-12-16 14:18+0800\n"
+"POT-Creation-Date: 2026-12-24 12:50+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -16,11 +16,18 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/application.rs src/ui/container_details.rs src/ui/containers.rs
+msgid "Cannot restart container"
+msgstr ""
+
+#: src/application.rs src/ui/container_details.rs
+msgid "Container restarted"
+msgstr ""
 
 #: src/application.rs
-msgid ""
-"Manage containers, images, volumes and networks of Docker or Podman, with a "
-"native GNOME interface."
+msgid "Manage containers, images, volumes and networks of Docker or Podman, with a native GNOME interface."
 msgstr ""
 
 #: src/application.rs
@@ -28,9 +35,7 @@ msgid "Built with"
 msgstr ""
 
 #: src/application.rs
-msgid ""
-"Docker is a trademark of Docker, Inc. Baleine is not affiliated with Docker, "
-"Inc."
+msgid "Docker is a trademark of Docker, Inc. Baleine is not affiliated with Docker, Inc."
 msgstr ""
 
 #: src/application.rs src/ui/container_details.rs src/ui/image_details.rs
@@ -38,20 +43,32 @@ msgstr ""
 msgid "General"
 msgstr ""
 
-#: src/application.rs
+#: src/application.rs src/ui/palette.rs
 msgid "Preferences"
 msgstr ""
 
-#: src/application.rs
+#: src/application.rs src/ui/palette.rs
 msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/application.rs
+msgid "Search Everything"
+msgstr ""
+
+#: src/application.rs
+msgid "Search in Page"
 msgstr ""
 
 #: src/application.rs src/ui/engine_page.rs src/ui/window.rs
 msgid "Refresh"
 msgstr ""
 
-#: src/application.rs src/ui/widgets.rs
-msgid "Search"
+#: src/application.rs src/ui/palette.rs src/ui/stats.rs src/ui/window.rs
+msgid "Resource Usage"
+msgstr ""
+
+#: src/application.rs src/ui/palette.rs
+msgid "Help"
 msgstr ""
 
 #: src/application.rs
@@ -74,12 +91,77 @@ msgstr ""
 msgid "Pull an Image"
 msgstr ""
 
+#: src/application.rs src/ui/compose.rs
+msgid "Open a Compose File"
+msgstr ""
+
+#: src/application.rs
+msgid "Lists"
+msgstr ""
+
+#: src/application.rs
+msgid "Select / Select All"
+msgstr ""
+
+#: src/application.rs
+msgid "Delete Selected Items"
+msgstr ""
+
+#: src/application.rs
+msgid "Leave Selection"
+msgstr ""
+
+#: src/application.rs
+msgid "Container Page"
+msgstr ""
+
+#: src/application.rs src/ui/container_details.rs src/ui/preferences.rs
+msgid "Logs"
+msgstr ""
+
+#: src/application.rs src/ui/container_details.rs src/ui/containers.rs
+#: src/ui/images.rs src/ui/networks.rs src/ui/volumes.rs
+msgid "Inspect"
+msgstr ""
+
+#: src/application.rs src/ui/container_details.rs
+msgid "Exec"
+msgstr ""
+
+#: src/application.rs src/ui/container_details.rs
+msgid "Files"
+msgstr ""
+
+#: src/application.rs src/ui/container_details.rs
+msgid "Stats"
+msgstr ""
+
+#: src/application.rs
+msgid "Start or Stop"
+msgstr ""
+
+#: src/application.rs
+msgid "Pause or Resume"
+msgstr ""
+
+#: src/application.rs src/ui/compose.rs src/ui/container_details.rs
+#: src/ui/containers.rs src/ui/window.rs
+msgid "Restart"
+msgstr ""
+
+#: src/application.rs src/ui/compose.rs src/ui/container_details.rs
+#: src/ui/containers.rs src/ui/engine_page.rs src/ui/files.rs
+#: src/ui/image_details.rs src/ui/images.rs src/ui/networks.rs
+#: src/ui/secrets.rs src/ui/selection.rs src/ui/volumes.rs
+msgid "Delete"
+msgstr ""
+
 #: src/application.rs
 msgid "Navigation"
 msgstr ""
 
 #: src/application.rs src/ui/containers.rs src/ui/engine_page.rs
-#: src/ui/image_details.rs src/ui/window.rs
+#: src/ui/image_details.rs src/ui/stats.rs src/ui/window.rs
 msgid "Containers"
 msgstr ""
 
@@ -142,9 +224,7 @@ msgid "No Builds Yet"
 msgstr ""
 
 #: src/ui/builds.rs
-msgid ""
-"Build an image from a folder containing a Dockerfile. Builds started here "
-"appear in this history."
+msgid "Build an image from a folder containing a Dockerfile. Builds started here appear in this history."
 msgstr ""
 
 #: src/ui/builds.rs
@@ -180,7 +260,7 @@ msgstr ""
 msgid "Completed"
 msgstr ""
 
-#: src/ui/builds.rs
+#: src/ui/builds.rs src/ui/compose.rs
 msgid "Failed"
 msgstr ""
 
@@ -194,9 +274,7 @@ msgid "Build log — {}"
 msgstr ""
 
 #: src/ui/builds.rs
-msgid ""
-"The folder is sent to the engine as the build context. Files listed "
-"in .dockerignore are skipped."
+msgid "The folder is sent to the engine as the build context. Files listed in .dockerignore are skipped."
 msgstr ""
 
 #: src/ui/builds.rs
@@ -231,8 +309,9 @@ msgstr ""
 msgid "Always pull base images"
 msgstr ""
 
-#: src/ui/builds.rs src/ui/dialogs.rs src/ui/engine_page.rs src/ui/mod.rs
-#: src/ui/networks.rs src/ui/run_dialog.rs
+#: src/ui/builds.rs src/ui/dialogs.rs src/ui/engine_page.rs src/ui/files.rs
+#: src/ui/mod.rs src/ui/networks.rs src/ui/registries.rs src/ui/run_dialog.rs
+#: src/ui/secrets.rs src/ui/tasks.rs
 msgid "Cancel"
 msgstr ""
 
@@ -251,6 +330,11 @@ msgstr ""
 
 #: src/ui/builds.rs
 msgid "Building…"
+msgstr ""
+
+#: src/ui/builds.rs src/ui/compose.rs
+#, rust-format
+msgid "Building {}"
 msgstr ""
 
 #: src/ui/builds.rs
@@ -272,51 +356,166 @@ msgid "Build Completed"
 msgstr ""
 
 #: src/ui/builds.rs
+msgid "Build cancelled"
+msgstr ""
+
+#: src/ui/builds.rs
+msgid "Build Cancelled"
+msgstr ""
+
+#: src/ui/builds.rs
 #, rust-format
 msgid "Image {} built"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Compose files"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "_Up"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Create and start the services (compose up)"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "_Down"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Stop and remove the containers and networks (compose down)"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Pull Images"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Pull and Recreate"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Build and Start"
+msgstr ""
+
+#: src/ui/compose.rs src/ui/container_details.rs src/ui/containers.rs
+#: src/ui/engine_page.rs
+msgid "Stop"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Down and Delete Volumes"
+msgstr ""
+
+#: src/ui/compose.rs src/ui/containers.rs src/ui/images.rs src/ui/networks.rs
+#: src/ui/volumes.rs
+msgid "More actions"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Logs of all services"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Services"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Output"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Compose File"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Open in Editor"
+msgstr ""
+
+#: src/ui/compose.rs
+#, rust-format
+msgid "Starting {}"
+msgstr ""
+
+#: src/ui/compose.rs
+#, rust-format
+msgid "Stopping {}"
+msgstr ""
+
+#: src/ui/compose.rs
+#, rust-format
+msgid "Pulling {}"
+msgstr ""
+
+#: src/ui/compose.rs
+#, rust-format
+msgid "Updating {}"
+msgstr ""
+
+#: src/ui/compose.rs
+#, rust-format
+msgid "Restarting {}"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Delete the Project Volumes?"
+msgstr ""
+
+#: src/ui/compose.rs
+#, rust-format
+msgid "The containers, networks and named volumes of “{}” will be deleted, with the data stored in the volumes."
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "Cannot read the compose file"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "The compose file was not found."
+msgstr ""
+
+#: src/ui/compose.rs src/ui/containers.rs src/ui/stats.rs
+msgid "Cannot list containers"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "No containers: start the project with Up"
+msgstr ""
+
+#: src/ui/compose.rs
+#, rust-format
+msgid "Logs of {}"
+msgstr ""
+
+#: src/ui/compose.rs
+msgid "cancelled"
+msgstr ""
+
+#: src/ui/compose.rs src/ui/mod.rs
+msgid "Done"
+msgstr ""
+
+#: src/ui/compose.rs
+#, rust-format
+msgid "Compose failed: {}"
+msgstr ""
+
+#: src/ui/container_details.rs
+msgid "Cannot open the container"
+msgstr ""
+
+#: src/ui/container_details.rs
+msgid "The container no longer exists"
 msgstr ""
 
 #: src/ui/container_details.rs
 msgid "Show image"
 msgstr ""
 
-#: src/ui/container_details.rs src/ui/containers.rs src/ui/engine_page.rs
-msgid "Stop"
-msgstr ""
-
 #: src/ui/container_details.rs src/ui/containers.rs
 msgid "Pause"
-msgstr ""
-
-#: src/ui/container_details.rs src/ui/containers.rs
-msgid "Restart"
-msgstr ""
-
-#: src/ui/container_details.rs src/ui/containers.rs src/ui/engine_page.rs
-#: src/ui/files.rs src/ui/image_details.rs src/ui/images.rs src/ui/networks.rs
-#: src/ui/volumes.rs
-msgid "Delete"
-msgstr ""
-
-#: src/ui/container_details.rs src/ui/preferences.rs
-msgid "Logs"
-msgstr ""
-
-#: src/ui/container_details.rs src/ui/containers.rs src/ui/images.rs
-#: src/ui/networks.rs src/ui/volumes.rs
-msgid "Inspect"
-msgstr ""
-
-#: src/ui/container_details.rs
-msgid "Exec"
-msgstr ""
-
-#: src/ui/container_details.rs
-msgid "Files"
-msgstr ""
-
-#: src/ui/container_details.rs
-msgid "Stats"
 msgstr ""
 
 #: src/ui/container_details.rs
@@ -325,14 +524,6 @@ msgstr ""
 
 #: src/ui/container_details.rs src/ui/containers.rs
 msgid "Cannot pause container"
-msgstr ""
-
-#: src/ui/container_details.rs src/ui/containers.rs
-msgid "Cannot restart container"
-msgstr ""
-
-#: src/ui/container_details.rs
-msgid "Container restarted"
 msgstr ""
 
 #: src/ui/container_details.rs src/ui/containers.rs
@@ -366,7 +557,7 @@ msgstr ""
 msgid "Running since {}"
 msgstr ""
 
-#: src/ui/container_details.rs
+#: src/ui/container_details.rs src/ui/widgets.rs
 msgid "Paused"
 msgstr ""
 
@@ -387,19 +578,19 @@ msgstr ""
 msgid "ID"
 msgstr ""
 
-#: src/ui/container_details.rs src/ui/run_dialog.rs
+#: src/ui/container_details.rs src/ui/palette.rs src/ui/run_dialog.rs
 msgid "Image"
 msgstr ""
 
-#: src/ui/container_details.rs src/ui/image_details.rs
+#: src/ui/container_details.rs src/ui/image_details.rs src/ui/widgets.rs
 msgid "Created"
 msgstr ""
 
-#: src/ui/container_details.rs src/ui/image_details.rs
+#: src/ui/container_details.rs src/ui/image_details.rs src/ui/palette.rs
 msgid "Command"
 msgstr ""
 
-#: src/ui/container_details.rs src/ui/image_details.rs
+#: src/ui/container_details.rs src/ui/image_details.rs src/ui/run_dialog.rs
 msgid "Working directory"
 msgstr ""
 
@@ -444,6 +635,10 @@ msgid "Open in Browser"
 msgstr ""
 
 #: src/ui/container_details.rs
+msgid "Copy Address"
+msgstr ""
+
+#: src/ui/container_details.rs
 msgid "Mounts"
 msgstr ""
 
@@ -452,22 +647,30 @@ msgid "Gateway"
 msgstr ""
 
 #: src/ui/container_details.rs
+msgid "Copy IP Address"
+msgstr ""
+
+#: src/ui/container_details.rs
 msgid "Environment"
 msgstr ""
 
 #: src/ui/container_details.rs
 #, rust-format
-msgid "{} variables"
-msgstr ""
+msgid "{} variable"
+msgid_plural "{} variables"
+msgstr[0] ""
+msgstr[1] ""
 
-#: src/ui/container_details.rs src/ui/image_details.rs
+#: src/ui/container_details.rs src/ui/image_details.rs src/ui/run_dialog.rs
 msgid "Labels"
 msgstr ""
 
 #: src/ui/container_details.rs
 #, rust-format
-msgid "{} labels"
-msgstr ""
+msgid "{} label"
+msgid_plural "{} labels"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/container_details.rs src/ui/dialogs.rs src/ui/window.rs
 msgid "Copy"
@@ -485,8 +688,25 @@ msgstr ""
 msgid "Search containers"
 msgstr ""
 
-#: src/ui/containers.rs
+#: src/ui/containers.rs src/ui/selection.rs
 msgid "Select"
+msgstr ""
+
+#: src/ui/containers.rs src/ui/images.rs
+msgid "Newest First"
+msgstr ""
+
+#: src/ui/containers.rs src/ui/images.rs src/ui/networks.rs
+#: src/ui/run_dialog.rs src/ui/secrets.rs
+msgid "Name"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Status"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "CPU Usage"
 msgstr ""
 
 #: src/ui/containers.rs
@@ -506,9 +726,7 @@ msgid "No Containers"
 msgstr ""
 
 #: src/ui/containers.rs
-msgid ""
-"Containers are isolated, running instances of images. Run one from an image "
-"or from Docker Hub."
+msgid "Containers are isolated, running instances of images. Run one from an image or from Docker Hub."
 msgstr ""
 
 #: src/ui/containers.rs src/ui/images.rs
@@ -516,16 +734,58 @@ msgid "Search Docker Hub"
 msgstr ""
 
 #: src/ui/containers.rs
-msgid "Cannot list containers"
+msgid "Running only"
 msgstr ""
 
 #: src/ui/containers.rs
 #, rust-format
-msgid "{total} containers · {running} running"
-msgstr ""
+msgid "{total} container · {running} running"
+msgid_plural "{total} containers · {running} running"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/containers.rs
 msgid "No containers match the current filters"
+msgstr ""
+
+#: src/ui/containers.rs
+#, rust-format
+msgid "Pod · {status} · {n} container"
+msgid_plural "Pod · {status} · {n} containers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/containers.rs
+msgid "Stop pod"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Start pod"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Restart pod"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Delete pod"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Delete Pod?"
+msgstr ""
+
+#: src/ui/containers.rs
+#, rust-format
+msgid "“{}” and all its containers will be stopped and deleted."
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Cannot change the pod"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Infrastructure container (holds the pod namespaces)"
 msgstr ""
 
 #: src/ui/containers.rs
@@ -567,9 +827,10 @@ msgstr ""
 
 #: src/ui/containers.rs
 #, rust-format
-msgid ""
-"All {n} containers of “{p}” will be stopped and deleted. Volumes are kept."
-msgstr ""
+msgid "The container of “{p}” will be stopped and deleted. Volumes are kept."
+msgid_plural "All {n} containers of “{p}” will be stopped and deleted. Volumes are kept."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/containers.rs
 msgid "Cannot delete project"
@@ -577,6 +838,10 @@ msgstr ""
 
 #: src/ui/containers.rs
 msgid "Project deleted"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Open Compose Project"
 msgstr ""
 
 #: src/ui/containers.rs
@@ -592,12 +857,8 @@ msgstr ""
 msgid "Cannot stop container"
 msgstr ""
 
-#: src/ui/containers.rs
+#: src/ui/containers.rs src/ui/terminal.rs
 msgid "Cannot start container"
-msgstr ""
-
-#: src/ui/containers.rs src/ui/images.rs src/ui/networks.rs src/ui/volumes.rs
-msgid "More actions"
 msgstr ""
 
 #: src/ui/containers.rs
@@ -608,7 +869,7 @@ msgstr ""
 msgid "Open Terminal"
 msgstr ""
 
-#: src/ui/containers.rs
+#: src/ui/containers.rs src/ui/volumes.rs
 msgid "Browse Files"
 msgstr ""
 
@@ -628,12 +889,16 @@ msgstr ""
 msgid "Cannot kill container"
 msgstr ""
 
-#: src/ui/containers.rs src/ui/images.rs
+#: src/ui/containers.rs src/ui/image_details.rs src/ui/images.rs
 msgid "Copy ID"
 msgstr ""
 
 #: src/ui/containers.rs
 msgid "Rename…"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Edit and Recreate…"
 msgstr ""
 
 #: src/ui/containers.rs
@@ -660,7 +925,8 @@ msgstr ""
 msgid "The container’s current file system is saved as a new image."
 msgstr ""
 
-#: src/ui/containers.rs src/ui/files.rs src/ui/networks.rs src/ui/volumes.rs
+#: src/ui/containers.rs src/ui/files.rs src/ui/networks.rs src/ui/secrets.rs
+#: src/ui/volumes.rs
 msgid "Create"
 msgstr ""
 
@@ -674,6 +940,18 @@ msgid "Image {} created"
 msgstr ""
 
 #: src/ui/containers.rs
+msgid "Copy “docker run” Command"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Export as Compose File…"
+msgstr ""
+
+#: src/ui/containers.rs src/ui/run_dialog.rs
+msgid "Cannot read the container settings"
+msgstr ""
+
+#: src/ui/containers.rs
 #, rust-format
 msgid "“{}” is running. It will be stopped and permanently deleted."
 msgstr ""
@@ -683,10 +961,12 @@ msgstr ""
 msgid "“{}” will be permanently deleted."
 msgstr ""
 
-#: src/ui/containers.rs
+#: src/ui/containers.rs src/ui/selection.rs
 #, rust-format
 msgid "{} selected"
-msgstr ""
+msgid_plural "{} selected"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/containers.rs
 msgid "Delete Containers?"
@@ -694,8 +974,10 @@ msgstr ""
 
 #: src/ui/containers.rs
 #, rust-format
-msgid "{} containers will be stopped and permanently deleted."
-msgstr ""
+msgid "{} container will be stopped and permanently deleted."
+msgid_plural "{} containers will be stopped and permanently deleted."
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/containers.rs
 msgid "Bulk action failed"
@@ -703,8 +985,10 @@ msgstr ""
 
 #: src/ui/containers.rs
 #, rust-format
-msgid "{} containers updated"
-msgstr ""
+msgid "{} container updated"
+msgid_plural "{} containers updated"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/containers.rs
 #, rust-format
@@ -714,6 +998,19 @@ msgstr ""
 #: src/ui/containers.rs
 #, rust-format
 msgid "of {} available"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Save As"
+msgstr ""
+
+#: src/ui/containers.rs
+#, rust-format
+msgid "Saved {}"
+msgstr ""
+
+#: src/ui/containers.rs
+msgid "Cannot save the file"
 msgstr ""
 
 #: src/ui/dialogs.rs
@@ -759,9 +1056,7 @@ msgid "Pushed {}"
 msgstr ""
 
 #: src/ui/dialogs.rs
-msgid ""
-"Enter an image reference, for example “nginx:latest” or “ghcr.io/owner/"
-"app:1.0”."
+msgid "Enter an image reference, for example “nginx:latest” or “ghcr.io/owner/app:1.0”."
 msgstr ""
 
 #: src/ui/dialogs.rs src/ui/hub.rs
@@ -788,14 +1083,12 @@ msgstr ""
 msgid "Clean / Purge Data…"
 msgstr ""
 
-#: src/ui/engine_page.rs
+#: src/ui/engine_page.rs src/ui/window.rs
 msgid "Docker Contexts"
 msgstr ""
 
 #: src/ui/engine_page.rs
-msgid ""
-"Contexts created with “docker context create”. Selecting one connects "
-"Baleine to it."
+msgid "Contexts created with “docker context create”. Selecting one connects Baleine to it."
 msgstr ""
 
 #: src/ui/engine_page.rs
@@ -892,8 +1185,10 @@ msgstr ""
 
 #: src/ui/engine_page.rs
 #, rust-format
-msgid "{count} items · {size} · {rec} reclaimable"
-msgstr ""
+msgid "{count} item · {size} · {rec} reclaimable"
+msgid_plural "{count} items · {size} · {rec} reclaimable"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/engine_page.rs
 #, rust-format
@@ -908,7 +1203,7 @@ msgstr ""
 msgid "Clean-up failed"
 msgstr ""
 
-#: src/ui/engine_page.rs src/ui/preferences.rs
+#: src/ui/engine_page.rs src/ui/preferences.rs src/ui/window.rs
 msgid "Automatic"
 msgstr ""
 
@@ -949,7 +1244,7 @@ msgid "Parent folder"
 msgstr ""
 
 #: src/ui/files.rs
-msgid "Root folder"
+msgid "Top folder"
 msgstr ""
 
 #: src/ui/files.rs
@@ -961,11 +1256,23 @@ msgid "New folder…"
 msgstr ""
 
 #: src/ui/files.rs
-msgid "Upload a file here…"
+msgid "Upload Files…"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Upload a Folder…"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Upload here (or drop files on the list)"
 msgstr ""
 
 #: src/ui/files.rs
 msgid "Cannot Read Folder"
+msgstr ""
+
+#: src/ui/files.rs src/ui/hub.rs
+msgid "Try Again"
 msgstr ""
 
 #: src/ui/files.rs
@@ -978,6 +1285,18 @@ msgstr ""
 
 #: src/ui/files.rs
 msgid "Open"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Edit"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Download Folder…"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Save as Archive…"
 msgstr ""
 
 #: src/ui/files.rs
@@ -1025,7 +1344,7 @@ msgstr ""
 msgid "“{}” will be permanently deleted inside the container."
 msgstr ""
 
-#: src/ui/files.rs
+#: src/ui/files.rs src/ui/secrets.rs
 msgid "Cannot delete"
 msgstr ""
 
@@ -1038,15 +1357,61 @@ msgid "Cannot create folder"
 msgstr ""
 
 #: src/ui/files.rs
-msgid "Upload to Container"
+msgid "Upload a Folder to the Container"
 msgstr ""
 
 #: src/ui/files.rs
-msgid "Cannot upload file"
+msgid "Upload Files to the Container"
 msgstr ""
 
 #: src/ui/files.rs
-msgid "File uploaded"
+#, rust-format
+msgid "Uploading to {}"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Cannot upload"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Uploaded"
+msgstr ""
+
+#: src/ui/files.rs
+#, rust-format
+msgid "{} item uploaded"
+msgid_plural "{} items uploaded"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/files.rs
+msgid "Download Into…"
+msgstr ""
+
+#: src/ui/files.rs
+#, rust-format
+msgid "Downloading {}"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Cannot download"
+msgstr ""
+
+#: src/ui/files.rs
+#, rust-format
+msgid "Downloaded into {}"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Only text files under 2 MB can be edited"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Only UTF-8 text files can be edited"
+msgstr ""
+
+#: src/ui/files.rs
+msgid "Save"
 msgstr ""
 
 #: src/ui/hub.rs
@@ -1098,10 +1463,18 @@ msgid "Image Not Found"
 msgstr ""
 
 #: src/ui/image_details.rs
-msgid "Tags"
+msgid "Digest"
 msgstr ""
 
 #: src/ui/image_details.rs
+msgid "Copy Digest"
+msgstr ""
+
+#: src/ui/image_details.rs
+msgid "Tags"
+msgstr ""
+
+#: src/ui/image_details.rs src/ui/images.rs
 msgid "Size"
 msgstr ""
 
@@ -1123,8 +1496,10 @@ msgstr ""
 
 #: src/ui/image_details.rs
 #, rust-format
-msgid "{} layers, newest first"
-msgstr ""
+msgid "{} layer, newest first"
+msgid_plural "{} layers, newest first"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/images.rs
 msgid "_Pull"
@@ -1179,9 +1554,7 @@ msgid "No Images"
 msgstr ""
 
 #: src/ui/images.rs
-msgid ""
-"Images are templates for containers. Pull one from a registry or build your "
-"own."
+msgid "Images are templates for containers. Pull one from a registry or build your own."
 msgstr ""
 
 #: src/ui/images.rs
@@ -1193,13 +1566,52 @@ msgid "No images match the current filters"
 msgstr ""
 
 #: src/ui/images.rs
+msgid "Update"
+msgstr ""
+
+#: src/ui/images.rs
+msgid "A newer version is available in the registry: pull it"
+msgstr ""
+
+#: src/ui/images.rs
+msgid "Run…"
+msgstr ""
+
+#: src/ui/images.rs
+#, rust-format
+msgid "{} image will be deleted from this machine."
+msgid_plural "{} images will be deleted from this machine."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/images.rs
+#, rust-format
+msgid "{} of them is used by containers and will be kept."
+msgid_plural "{} of them are used by containers and will be kept."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/images.rs
+msgid "Delete Images?"
+msgstr ""
+
+#: src/ui/images.rs
+msgid "Cannot delete some images"
+msgstr ""
+
+#: src/ui/images.rs
+#, rust-format
+msgid "{} image deleted"
+msgid_plural "{} images deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/images.rs
 msgid "Remove All Unused Images?"
 msgstr ""
 
 #: src/ui/images.rs
-msgid ""
-"Every image not used by a container will be deleted. They can be pulled "
-"again later."
+msgid "Every image not used by a container will be deleted. They can be pulled again later."
 msgstr ""
 
 #: src/ui/images.rs
@@ -1220,8 +1632,10 @@ msgstr ""
 
 #: src/ui/images.rs
 #, rust-format
-msgid "{n} images removed, {size} reclaimed"
-msgstr ""
+msgid "{n} image removed, {size} reclaimed"
+msgid_plural "{n} images removed, {size} reclaimed"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/images.rs
 msgid "Image archives"
@@ -1232,7 +1646,8 @@ msgid "Load Image"
 msgstr ""
 
 #: src/ui/images.rs
-msgid "Loading image…"
+#, rust-format
+msgid "Loading {}"
 msgstr ""
 
 #: src/ui/images.rs
@@ -1257,6 +1672,14 @@ msgstr ""
 
 #: src/ui/images.rs
 msgid "Save to File…"
+msgstr ""
+
+#: src/ui/images.rs
+msgid "Scan for Vulnerabilities"
+msgstr ""
+
+#: src/ui/images.rs src/ui/scan.rs
+msgid "Export Software Bill of Materials…"
 msgstr ""
 
 #: src/ui/images.rs
@@ -1285,7 +1708,8 @@ msgid "Save Image"
 msgstr ""
 
 #: src/ui/images.rs
-msgid "Saving image…"
+#, rust-format
+msgid "Saving {}"
 msgstr ""
 
 #: src/ui/images.rs
@@ -1299,9 +1723,7 @@ msgstr ""
 
 #: src/ui/images.rs
 #, rust-format
-msgid ""
-"“{}” is used by containers. Deleting it also requires removing those "
-"containers first, or forcing the removal of the tag."
+msgid "“{}” is used by containers. Deleting it also requires removing those containers first, or forcing the removal of the tag."
 msgstr ""
 
 #: src/ui/images.rs
@@ -1347,11 +1769,43 @@ msgid "Wrap lines"
 msgstr ""
 
 #: src/ui/logs.rs
-msgid "Copy all"
+msgid "Only Show Matching Lines"
 msgstr ""
 
 #: src/ui/logs.rs
-msgid "Save to file…"
+msgid "Regular Expression"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "All Levels"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Info and Above"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Warnings and Errors"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Errors Only"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Levels"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Filter"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Copy shown lines"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Save shown lines…"
 msgstr ""
 
 #: src/ui/logs.rs
@@ -1359,7 +1813,44 @@ msgid "Clear view"
 msgstr ""
 
 #: src/ui/logs.rs
+msgid "Previous Match"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Next Match"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Show Timestamps"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Copy Shown Lines"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Save Shown Lines…"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Clear View"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Actions"
+msgstr ""
+
+#: src/ui/logs.rs
+#, rust-format
+msgid "end of the logs of {} (container stopped)"
+msgstr ""
+
+#: src/ui/logs.rs
 msgid "end of logs (container stopped)"
+msgstr ""
+
+#: src/ui/logs.rs
+msgid "Invalid pattern"
 msgstr ""
 
 #: src/ui/logs.rs
@@ -1380,6 +1871,10 @@ msgstr ""
 
 #: src/ui/mod.rs
 msgid "Details"
+msgstr ""
+
+#: src/ui/mod.rs
+msgid "In progress…"
 msgstr ""
 
 #: src/ui/mod.rs
@@ -1412,24 +1907,57 @@ msgstr ""
 
 #: src/ui/networks.rs
 #, rust-format
-msgid "{} networks removed"
-msgstr ""
+msgid "{} network removed"
+msgid_plural "{} networks removed"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/networks.rs
 msgid "Cannot list networks"
 msgstr ""
 
 #: src/ui/networks.rs
-msgid "internal"
+#, rust-format
+msgid "{} network will be deleted."
+msgid_plural "{} networks will be deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/networks.rs
+#, rust-format
+msgid "{} network with connected containers will be kept."
+msgid_plural "{} networks with connected containers will be kept."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/networks.rs
+msgid "Delete Networks?"
 msgstr ""
 
 #: src/ui/networks.rs
-msgid "System"
+msgid "Cannot delete some networks"
 msgstr ""
 
 #: src/ui/networks.rs
 #, rust-format
-msgid "{} containers"
+msgid "{} network deleted"
+msgid_plural "{} networks deleted"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/networks.rs
+msgid "internal"
+msgstr ""
+
+#: src/ui/networks.rs
+#, rust-format
+msgid "{} container"
+msgid_plural "{} containers"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/networks.rs
+msgid "System"
 msgstr ""
 
 #: src/ui/networks.rs
@@ -1469,8 +1997,8 @@ msgstr ""
 msgid "Container disconnected"
 msgstr ""
 
-#: src/ui/networks.rs src/ui/run_dialog.rs
-msgid "Name"
+#: src/ui/networks.rs
+msgid "No networks match the search"
 msgstr ""
 
 #: src/ui/networks.rs
@@ -1530,6 +2058,50 @@ msgstr ""
 msgid "Container connected"
 msgstr ""
 
+#: src/ui/palette.rs
+msgid "Go to section"
+msgstr ""
+
+#: src/ui/palette.rs src/ui/window.rs
+msgid "Run Container…"
+msgstr ""
+
+#: src/ui/palette.rs src/ui/window.rs
+msgid "Pull Image…"
+msgstr ""
+
+#: src/ui/palette.rs src/ui/window.rs
+msgid "Open Compose File…"
+msgstr ""
+
+#: src/ui/palette.rs
+msgid "Search containers, images, volumes, networks and commands"
+msgstr ""
+
+#: src/ui/palette.rs src/ui/widgets.rs
+msgid "Search"
+msgstr ""
+
+#: src/ui/palette.rs
+msgid "No results"
+msgstr ""
+
+#: src/ui/palette.rs
+msgid "Cannot search"
+msgstr ""
+
+#: src/ui/palette.rs
+msgid "Container"
+msgstr ""
+
+#: src/ui/palette.rs
+msgid "Volume"
+msgstr ""
+
+#: src/ui/palette.rs src/ui/run_dialog.rs
+msgid "Network"
+msgstr ""
+
 #: src/ui/preferences.rs
 msgid "Appearance"
 msgstr ""
@@ -1574,13 +2146,20 @@ msgstr ""
 msgid "Confirm before deleting"
 msgstr ""
 
-#: src/ui/preferences.rs
+#: src/ui/preferences.rs src/ui/welcome.rs
 msgid "Notifications"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid ""
-"Notify when a container crashes, runs out of memory or becomes unhealthy"
+msgid "Notify when a container crashes, runs out of memory or becomes unhealthy"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Check for image updates"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Compare local images with their registry every six hours"
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -1596,9 +2175,7 @@ msgid "Connection"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid ""
-"Baleine talks to Docker or Podman through their API socket. Changes apply "
-"immediately."
+msgid "Baleine talks to Docker or Podman through their API socket. Changes apply immediately."
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -1618,10 +2195,22 @@ msgid "Context"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid "Address (unix:///path/to/socket or tcp://host:2375)"
+msgid "Address (unix://, tcp://host:2376, https:// or ssh://user@host)"
 msgstr ""
 
 #: src/ui/preferences.rs
+msgid "Use TLS for tcp:// addresses"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "With the certificates of the directory below"
+msgstr ""
+
+#: src/ui/preferences.rs
+msgid "Certificate directory (ca.pem, cert.pem, key.pem)"
+msgstr ""
+
+#: src/ui/preferences.rs src/ui/window.rs
 msgid "Detected Sockets"
 msgstr ""
 
@@ -1646,9 +2235,7 @@ msgid "Engine Control"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid ""
-"Commands run on the host to start or stop the engine. Leave empty to detect "
-"Docker (system or rootless) or Podman automatically."
+msgid "Commands run on the host to start or stop the engine. Leave empty to detect Docker (system or rootless) or Podman automatically."
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -1660,10 +2247,97 @@ msgid "Stop command"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid ""
-"On Linux, containers run directly on your kernel instead of a virtual "
-"machine: there is no VM memory or CPU allocation to configure. Limit "
-"resources per container when running it."
+msgid "On Linux, containers run directly on your kernel instead of a virtual machine: there is no VM memory or CPU allocation to configure. Limit resources per container when running it."
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Registries"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Logins"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Used to pull private images and to push. Baleine keeps its logins in your keyring; those of the Docker and Podman command lines are used too."
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "_Log In…"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Cannot list registry logins"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Not logged in to any registry"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Baleine"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Docker command line"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Podman command line"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Log Out"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Cannot log out"
+msgstr ""
+
+#: src/ui/registries.rs
+#, rust-format
+msgid "Logged out of {}"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Managed by the command line: log out with “docker logout” or “podman logout”."
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Registry"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "User Name"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Password or Access Token"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Log In"
+msgstr ""
+
+#: src/ui/registries.rs
+msgid "Log In to a Registry"
+msgstr ""
+
+#: src/ui/registries.rs
+#, rust-format
+msgid "Logged in to {}"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Edit Container"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Recreate"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Replace the container by a new one with these settings. Data outside volumes is lost."
 msgstr ""
 
 #: src/ui/run_dialog.rs
@@ -1671,9 +2345,7 @@ msgid "Container name (optional)"
 msgstr ""
 
 #: src/ui/run_dialog.rs
-msgid ""
-"Publish container ports on the host. Leave the host port empty to pick a "
-"random one."
+msgid "Publish container ports on the host. Leave the host port empty to pick a random one."
 msgstr ""
 
 #: src/ui/run_dialog.rs
@@ -1694,6 +2366,10 @@ msgstr ""
 
 #: src/ui/run_dialog.rs
 msgid "Add variable"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Add label"
 msgstr ""
 
 #: src/ui/run_dialog.rs
@@ -1718,10 +2394,6 @@ msgstr ""
 
 #: src/ui/run_dialog.rs
 msgid "On failure"
-msgstr ""
-
-#: src/ui/run_dialog.rs
-msgid "Network"
 msgstr ""
 
 #: src/ui/run_dialog.rs
@@ -1765,6 +2437,58 @@ msgid "Give extended privileges to the container"
 msgstr ""
 
 #: src/ui/run_dialog.rs
+msgid "Host name"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "User (name or uid[:gid])"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Health Check"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "A shell command whose success means the service works. Empty: the image’s own check, if any."
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Command (e.g. curl -f http://localhost/)"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Interval (seconds)"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "0 means the engine default (30 s)"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Security"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Add capabilities (comma separated, e.g. NET_ADMIN)"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Drop capabilities (comma separated, e.g. ALL)"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Copy as “docker run” Command"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Copy as Compose File"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Export"
+msgstr ""
+
+#: src/ui/run_dialog.rs
 msgid "Run a New Container"
 msgstr ""
 
@@ -1796,7 +2520,7 @@ msgstr ""
 msgid "Choose a Folder to Mount"
 msgstr ""
 
-#: src/ui/run_dialog.rs
+#: src/ui/run_dialog.rs src/ui/secrets.rs
 msgid "Value"
 msgstr ""
 
@@ -1811,6 +2535,204 @@ msgstr ""
 
 #: src/ui/run_dialog.rs
 msgid "Cannot run container"
+msgstr ""
+
+#: src/ui/run_dialog.rs
+msgid "Names start with a letter or digit and contain only letters, digits, “_”, “.” and “-”, without spaces"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Critical"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "High"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Medium"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Low"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Unknown"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Scanned with Trivy, run in a container (its image and vulnerability database are downloaded on first use)."
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Cannot scan the image"
+msgstr ""
+
+#: src/ui/scan.rs
+#, rust-format
+msgid "Scanning {}"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "No Known Vulnerabilities"
+msgstr ""
+
+#: src/ui/scan.rs
+#, rust-format
+msgid "{n} known vulnerabilities in {os}. {note}"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "no fix yet"
+msgstr ""
+
+#: src/ui/scan.rs
+#, rust-format
+msgid "fixed in {}"
+msgstr ""
+
+#: src/ui/scan.rs
+#, rust-format
+msgid "{} more not shown"
+msgstr ""
+
+#: src/ui/scan.rs
+#, rust-format
+msgid "Vulnerabilities of {}"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Export Software Bill of Materials"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Cannot export the bill of materials"
+msgstr ""
+
+#: src/ui/scan.rs
+#, rust-format
+msgid "Listing the packages of {}"
+msgstr ""
+
+#: src/ui/scan.rs
+msgid "Bill of materials saved"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Secrets"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Passwords and keys given to containers as files, without storing them in images. The engine never shows them again."
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Configs"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Configuration files shared with Swarm services."
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Add secret"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Add config"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Cannot list secrets"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Cannot list configs"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "No secrets"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "No configs"
+msgstr ""
+
+#: src/ui/secrets.rs
+#, rust-format
+msgid "Created {}"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Show content"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Cannot read the config"
+msgstr ""
+
+#: src/ui/secrets.rs
+#, rust-format
+msgid "Containers or services using “{}” must be removed first."
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Delete?"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Load From File…"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "New Secret"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "New Config"
+msgstr ""
+
+#: src/ui/secrets.rs
+#, rust-format
+msgid "Loaded {}"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Cannot read the file"
+msgstr ""
+
+#: src/ui/secrets.rs
+msgid "Cannot create"
+msgstr ""
+
+#: src/ui/selection.rs
+msgid "Select All"
+msgstr ""
+
+#: src/ui/selection.rs
+msgid "Delete the selected items"
+msgstr ""
+
+#: src/ui/stats.rs
+msgid "5 min"
+msgstr ""
+
+#: src/ui/stats.rs
+msgid "15 min"
+msgstr ""
+
+#: src/ui/stats.rs
+msgid "1 hour"
+msgstr ""
+
+#: src/ui/stats.rs
+#, rust-format
+msgid "avg {avg} · peak {peak}"
+msgstr ""
+
+#: src/ui/stats.rs
+msgid "Live"
 msgstr ""
 
 #: src/ui/stats.rs
@@ -1846,9 +2768,36 @@ msgid "Waiting for data…"
 msgstr ""
 
 #: src/ui/stats.rs
+msgid "No history yet: samples are taken every few seconds while Baleine is open."
+msgstr ""
+
+#: src/ui/stats.rs
+msgid "Averages over the period"
+msgstr ""
+
+#: src/ui/stats.rs
 #, rust-format
 msgid "{pids} processes · {rx} received · {tx} sent · {r} read · {wr} written"
 msgstr ""
+
+#: src/ui/stats.rs
+msgid "Last sample, by CPU usage"
+msgstr ""
+
+#: src/ui/stats.rs
+msgid "No running containers"
+msgstr ""
+
+#: src/ui/tasks.rs
+msgid "Operations"
+msgstr ""
+
+#: src/ui/tasks.rs
+#, rust-format
+msgid "{} operation in progress"
+msgid_plural "{} operations in progress"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/terminal.rs
 msgid "Shell"
@@ -1860,6 +2809,10 @@ msgstr ""
 
 #: src/ui/terminal.rs
 msgid "Start the container to open a terminal in it."
+msgstr ""
+
+#: src/ui/terminal.rs
+msgid "Start Container"
 msgstr ""
 
 #: src/ui/terminal.rs
@@ -1897,9 +2850,7 @@ msgid "No Volumes"
 msgstr ""
 
 #: src/ui/volumes.rs
-msgid ""
-"Volumes store data that outlives containers. Create one, or mount one when "
-"running a container."
+msgid "Volumes store data that outlives containers. Create one, or mount one when running a container."
 msgstr ""
 
 #: src/ui/volumes.rs
@@ -1912,12 +2863,26 @@ msgstr ""
 
 #: src/ui/volumes.rs
 #, rust-format
-msgid "{n} volumes · {used} in use · {size}"
-msgstr ""
+msgid "{n} volume · {used} in use · {size}"
+msgid_plural "{n} volumes · {used} in use · {size}"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/volumes.rs
 #, rust-format
 msgid "Used by {}"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Back Up…"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Restore From Backup…"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Clone…"
 msgstr ""
 
 #: src/ui/volumes.rs
@@ -1935,9 +2900,7 @@ msgstr ""
 
 #: src/ui/volumes.rs
 #, rust-format
-msgid ""
-"“{name}” is used by {containers}. Those containers must be removed first. "
-"All data will be lost."
+msgid "“{name}” is used by {containers}. Those containers must be removed first. All data will be lost."
 msgstr ""
 
 #: src/ui/volumes.rs
@@ -1955,6 +2918,35 @@ msgstr ""
 #: src/ui/volumes.rs
 msgid "No volumes match the current filters"
 msgstr ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "{} volume and all its data will be deleted."
+msgid_plural "{} volumes and all their data will be deleted."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "{} volume used by containers will be kept."
+msgid_plural "{} volumes used by containers will be kept."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/volumes.rs
+msgid "Delete Volumes?"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Cannot delete some volumes"
+msgstr ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "{} volume deleted"
+msgid_plural "{} volumes deleted"
+msgstr[0] ""
+msgstr[1] ""
 
 #: src/ui/volumes.rs
 msgid "New Volume"
@@ -1977,9 +2969,7 @@ msgid "Remove Unused Volumes?"
 msgstr ""
 
 #: src/ui/volumes.rs
-msgid ""
-"Every volume not used by at least one container will be deleted with its "
-"data."
+msgid "Every volume not used by at least one container will be deleted with its data."
 msgstr ""
 
 #: src/ui/volumes.rs
@@ -1988,7 +2978,196 @@ msgstr ""
 
 #: src/ui/volumes.rs
 #, rust-format
-msgid "{n} volumes removed, {size} reclaimed"
+msgid "{n} volume removed, {size} reclaimed"
+msgid_plural "{n} volumes removed, {size} reclaimed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/volumes.rs
+msgid "Cannot open the volume"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Back Up Volume"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Cannot back up the volume"
+msgstr ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "Backing up {}"
+msgstr ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "Backup saved ({})"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Tar archives"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Restore Volume From Backup"
+msgstr ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "The files of the archive will be written into “{}”, replacing those with the same name. Other files are kept."
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Restore Backup?"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Restore"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Cannot restore the volume"
+msgstr ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "Restoring {}"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Backup restored"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Clone Volume"
+msgstr ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "Name of the new volume, which gets a copy of the files of “{}”."
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Clone"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Cannot clone the volume"
+msgstr ""
+
+#: src/ui/volumes.rs
+#, rust-format
+msgid "Cloning {}"
+msgstr ""
+
+#: src/ui/volumes.rs
+msgid "Volume cloned"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "_Back"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "_Next"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Welcome to Baleine"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "_Get Started"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Run and watch containers, manage images, volumes and networks, and follow Compose projects and pods, with Docker or Podman."
+msgstr ""
+
+#: src/ui/welcome.rs src/ui/window.rs
+msgid "Connection Settings"
+msgstr ""
+
+#: src/ui/welcome.rs
+#, rust-format
+msgid "Connected to {}"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Baleine found this engine by itself. You can pick another one, local or remote over SSH or TLS, in the settings."
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "No Engine Found"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Baleine needs Docker or Podman. Install one of them, or start it, and Baleine connects by itself. A remote engine can be set in the settings."
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Good to Know"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Find any container, image or command"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Run a new container"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Open the user guide"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Show all keyboard shortcuts"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "When a container fails or a long task ends in the background"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Check for Image Updates"
+msgstr ""
+
+#: src/ui/welcome.rs
+msgid "Ask the registries whether newer images exist"
+msgstr ""
+
+#: src/ui/widgets.rs
+msgid "Running"
+msgstr ""
+
+#: src/ui/widgets.rs
+msgid "Restarting"
+msgstr ""
+
+#: src/ui/widgets.rs
+msgid "Unhealthy"
+msgstr ""
+
+#: src/ui/widgets.rs
+msgid "Dead"
+msgstr ""
+
+#: src/ui/widgets.rs
+msgid "Stopped"
+msgstr ""
+
+#: src/ui/widgets.rs
+msgid "_Clear Filters"
+msgstr ""
+
+#: src/ui/widgets.rs
+msgid "Sort By"
+msgstr ""
+
+#: src/ui/widgets.rs
+msgid "Sort"
 msgstr ""
 
 #: src/ui/window.rs
@@ -2000,19 +3179,15 @@ msgid "Start Engine"
 msgstr ""
 
 #: src/ui/window.rs
-msgid "Pull Image…"
-msgstr ""
-
-#: src/ui/window.rs
-msgid "Run Container…"
-msgstr ""
-
-#: src/ui/window.rs
 msgid "_Preferences"
 msgstr ""
 
 #: src/ui/window.rs
 msgid "_Keyboard Shortcuts"
+msgstr ""
+
+#: src/ui/window.rs
+msgid "_Help"
 msgstr ""
 
 #: src/ui/window.rs
@@ -2036,10 +3211,6 @@ msgid "Retry"
 msgstr ""
 
 #: src/ui/window.rs
-msgid "Connection Settings"
-msgstr ""
-
-#: src/ui/window.rs
 msgid "Allow Access"
 msgstr ""
 
@@ -2060,9 +3231,7 @@ msgid "Run this command in a terminal, then log out and back in:"
 msgstr ""
 
 #: src/ui/window.rs
-msgid ""
-"Members of the “docker” group have root-equivalent rights. Rootless Docker "
-"or Podman avoid this."
+msgid "Members of the “docker” group have root-equivalent rights. Rootless Docker or Podman avoid this."
 msgstr ""
 
 #: src/ui/window.rs
@@ -2115,9 +3284,7 @@ msgid "Engine stopped"
 msgstr ""
 
 #: src/ui/window.rs
-msgid ""
-"Baleine could not reach Docker or Podman. Start the engine, or check the "
-"connection settings."
+msgid "Baleine could not reach Docker or Podman. Start the engine, or check the connection settings."
 msgstr ""
 
 #: src/ui/window.rs
@@ -2148,6 +3315,10 @@ msgid "{} failed its health check"
 msgstr ""
 
 #: src/ui/window.rs
+msgid "Show Logs"
+msgstr ""
+
+#: src/ui/window.rs
 msgid "Starting engine…"
 msgstr ""
 
@@ -2167,6 +3338,14 @@ msgstr ""
 msgid "Cannot stop the engine"
 msgstr ""
 
+#: src/ui/window.rs
+msgid "Switch Engine"
+msgstr ""
+
+#: src/ui/window.rs
+msgid "Connection Settings…"
+msgstr ""
+
 #: data/fr.arnaudmichel.baleine.desktop.in
 msgid "Container Manager"
 msgstr ""
@@ -2184,9 +3363,7 @@ msgid "Manage your Docker and Podman containers"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
-msgid ""
-"Baleine is a native GNOME application to manage the containers, images, "
-"volumes and networks of a Docker or Podman engine running on your computer."
+msgid "Baleine is a native GNOME application to manage the containers, images, volumes and networks of a Docker or Podman engine running on your computer."
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
@@ -2194,8 +3371,7 @@ msgid "Features:"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
-msgid ""
-"Start, stop, pause, restart and delete containers, one at a time or in bulk"
+msgid "Start, stop, pause, restart and delete containers, one at a time or in bulk"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
@@ -2203,14 +3379,11 @@ msgid "Compose projects grouped together"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
-msgid ""
-"Live logs with colors and search, an interactive terminal, a file browser "
-"and resource charts"
+msgid "Live logs with colors and search, an interactive terminal, a file browser and resource charts"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
-msgid ""
-"Run containers with ports, volumes, environment variables and resource limits"
+msgid "Run containers with ports, volumes, environment variables and resource limits"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
@@ -2243,6 +3416,22 @@ msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
 msgid "First release."
+msgstr ""
+
+#: data/fr.arnaudmichel.baleine.metainfo.xml.in
+msgid "Manage containers, alone or by Compose project"
+msgstr ""
+
+#: data/fr.arnaudmichel.baleine.metainfo.xml.in
+msgid "Logs, terminal, file browser and resource charts for each container"
+msgstr ""
+
+#: data/fr.arnaudmichel.baleine.metainfo.xml.in
+msgid "Pull, push, build, save and load images, and search Docker Hub"
+msgstr ""
+
+#: data/fr.arnaudmichel.baleine.metainfo.xml.in
+msgid "Docker contexts, rootless Docker and Podman"
 msgstr ""
 
 msgid "{} minute ago"

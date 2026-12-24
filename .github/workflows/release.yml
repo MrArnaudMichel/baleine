@@ -1,0 +1,94 @@
+# Tag a release and publish the Flathub submission files.
+#
+# Runs on every push to main (a squash-merged pull request). The release
+# metadata is always checked (cargo xtask release --verify: versions, dates,
+# release notes in the metainfo and CHANGELOG.md, no tag or GitHub Release
+# yet). When the version in Cargo.toml has no tag yet, cargo xtask release
+# creates the tag v<version>, with the CHANGELOG.md notes as its message, and
+# writes the Flathub manifest pointing to it; the manifest and
+# cargo-sources.json are attached to a GitHub Release with the same notes.
+# Without a version bump the workflow does nothing more.
+#
+# Signed tags (optional): add the repository secret RELEASE_SSH_SIGNING_KEY (a
+# private SSH key whose public half is a "Signing key" of your GitHub account)
+# and the variables RELEASE_TAGGER_NAME and RELEASE_TAGGER_EMAIL (that
+# account's name and a verified email). The tag is then signed in your name and
+# shown as Verified; without the secret it is an unsigned bot tag.
+name: Release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # existing tags
+
+      - name: Check the release metadata
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: cargo xtask release --verify
+
+      - name: Read the version
+        id: version
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
+            echo "tagged=true" >> "$GITHUB_OUTPUT"
+            echo "v$version is already tagged: nothing to release." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Tag the release
+        if: steps.version.outputs.tagged != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+          SIGNING_KEY: ${{ secrets.RELEASE_SSH_SIGNING_KEY }}
+          TAGGER_NAME: ${{ vars.RELEASE_TAGGER_NAME }}
+          TAGGER_EMAIL: ${{ vars.RELEASE_TAGGER_EMAIL }}
+        run: |
+          if [ -n "$SIGNING_KEY" ]; then
+            if [ -z "$TAGGER_NAME" ] || [ -z "$TAGGER_EMAIL" ]; then
+              echo "::error::RELEASE_SSH_SIGNING_KEY is set but RELEASE_TAGGER_NAME or RELEASE_TAGGER_EMAIL is not"
+              exit 1
+            fi
+            key="$RUNNER_TEMP/signing_key"
+            install -m 600 /dev/null "$key"
+            printf '%s\n' "$SIGNING_KEY" > "$key"
+            git config user.name "$TAGGER_NAME"
+            git config user.email "$TAGGER_EMAIL"
+            git config gpg.format ssh
+            git config user.signingkey "$key"
+            cargo xtask release "$VERSION" --push --sign
+            rm -f "$key"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            cargo xtask release "$VERSION" --push
+          fi
+
+      - name: Publish the GitHub Release
+        if: steps.version.outputs.tagged != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cargo xtask release --notes > "$RUNNER_TEMP/notes.md"
+          gh release create "v$VERSION" \
+            flathub/fr.arnaudmichel.baleine.json flathub/cargo-sources.json \
+            --title "Baleine $VERSION" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag

@@ -1,0 +1,26 @@
+# Weekly dependency updates, as pull requests to dev. After a Cargo update,
+# regenerate build-aux/cargo-sources.json in the same pull request:
+#   cargo xtask cargo-sources
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+    groups:
+      gtk-rs:
+        patterns: ["gtk4", "libadwaita", "vte4", "glib*", "gio", "gdk4", "glib-build-tools"]
+      minor-and-patch:
+        update-types: [minor, patch]
+  # The maintenance commands (cargo xtask), outside the application.
+  - package-ecosystem: cargo
+    directory: /build-aux/xtask
+    target-branch: dev
+    schedule:
+      interval: monthly
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: monthly

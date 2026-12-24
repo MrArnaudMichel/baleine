@@ -25,6 +25,11 @@ pub fn run() -> glib::ExitCode {
         .application_id(crate::APP_ID)
         .resource_base_path("/fr/arnaudmichel/baleine")
         .build();
+    // Screenshot runs get their own instance instead of handing over to a
+    // Baleine already open.
+    if std::env::var_os("BALEINE_SHOTS").is_some() {
+        app.set_flags(app.flags() | gio::ApplicationFlags::NON_UNIQUE);
+    }
 
     app.connect_startup(|_| {
         let provider = gtk::CssProvider::new();
@@ -50,6 +55,15 @@ pub fn run() -> glib::ExitCode {
         }
         let win = Window::new(app);
         win.window.present();
+        // Screenshot runs drive the window themselves: no welcome dialog.
+        if std::env::var_os("BALEINE_SHOTS").is_none() {
+            let ctx = win.ctx();
+            // Once the first connection attempt had time to settle, so the
+            // engine page can tell what was found.
+            glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || {
+                crate::ui::welcome::maybe_open(&ctx)
+            });
+        }
         crate::debug::maybe_run(&win.window);
         WINDOW.with(|w| *w.borrow_mut() = Some(win));
     });
@@ -95,7 +109,61 @@ fn setup_actions(app: &adw::Application) {
     shortcuts.connect_activate(move |_, _| show_shortcuts(&a));
     app.add_action(&shortcuts);
     app.set_accels_for_action("app.shortcuts", &["<Control>question"]);
+
+    let help = gio::SimpleAction::new("help", None);
+    let a = app.clone();
+    help.connect_activate(move |_, _| {
+        let launcher = gtk::UriLauncher::new(HELP_URL);
+        launcher.launch(active_window(&a).as_ref(), None::<&gio::Cancellable>, |r| {
+            if let Err(e) = r {
+                eprintln!("baleine: cannot open the help: {e}");
+            }
+        });
+    });
+    app.add_action(&help);
+    app.set_accels_for_action("app.help", &["F1"]);
+
+    // Targets of the buttons of desktop notifications: they work even when
+    // the window is hidden behind others, and bring it forward.
+    let show = gio::SimpleAction::new("show-container", Some(glib::VariantTy::STRING));
+    show.connect_activate(|_, v| {
+        let ctx = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx()));
+        if let (Some(ctx), Some(id)) = (ctx, v.and_then(|v| v.get::<String>())) {
+            ctx.window.present();
+            crate::ui::container_details::open_id(&ctx, id, Some("logs"));
+        }
+    });
+    app.add_action(&show);
+    let restart = gio::SimpleAction::new("restart-container", Some(glib::VariantTy::STRING));
+    restart.connect_activate(|_, v| {
+        let ctx = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx()));
+        if let (Some(ctx), Some(id)) = (ctx, v.and_then(|v| v.get::<String>())) {
+            ctx.act(
+                gettext("Cannot restart container"),
+                crate::api::container_action(id, crate::api::ContainerAction::Restart),
+                Some(gettext("Container restarted")),
+            );
+        }
+    });
+    app.add_action(&restart);
+    let welcome = gio::SimpleAction::new("welcome", None);
+    welcome.connect_activate(|_, _| {
+        if let Some(ctx) = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx())) {
+            crate::ui::welcome::open(&ctx);
+        }
+    });
+    app.add_action(&welcome);
+    let present = gio::SimpleAction::new("present", None);
+    present.connect_activate(|_, _| {
+        if let Some(ctx) = WINDOW.with(|w| w.borrow().as_ref().map(|w| w.ctx())) {
+            ctx.window.present();
+        }
+    });
+    app.add_action(&present);
 }
+
+/// The user guide, kept with the code so that it matches the release.
+const HELP_URL: &str = "https://github.com/MrArnaudMichel/baleine/blob/main/docs/user-guide.md";
 
 fn show_about(app: &adw::Application) {
     let about = adw::AboutDialog::builder()
@@ -138,8 +206,11 @@ fn show_shortcuts(app: &adw::Application) {
     for (title, accel) in [
         (gettext("Preferences"), "<Control>comma"),
         (gettext("Keyboard Shortcuts"), "<Control>question"),
+        (gettext("Search Everything"), "<Control>k"),
+        (gettext("Search in Page"), "<Control>f"),
         (gettext("Refresh"), "F5"),
-        (gettext("Search"), "<Control>f"),
+        (gettext("Resource Usage"), "<Control><Shift>u"),
+        (gettext("Help"), "F1"),
         (gettext("Close Window"), "<Control>w"),
         (gettext("Quit"), "<Control>q"),
     ] {
@@ -150,10 +221,36 @@ fn show_shortcuts(app: &adw::Application) {
     for (title, accel) in [
         (gettext("Run a Container"), "<Control>n"),
         (gettext("Pull an Image"), "<Control>p"),
+        (gettext("Open a Compose File"), "<Control>o"),
     ] {
         containers.add(adw::ShortcutsItem::new(&title, accel));
     }
     dialog.add(containers);
+    let lists = adw::ShortcutsSection::new(Some(&gettext("Lists")));
+    for (title, accel) in [
+        (gettext("Select / Select All"), "<Control>a"),
+        (gettext("Delete Selected Items"), "<Control>Delete"),
+        (gettext("Leave Selection"), "Escape"),
+    ] {
+        lists.add(adw::ShortcutsItem::new(&title, accel));
+    }
+    dialog.add(lists);
+    let details = adw::ShortcutsSection::new(Some(&gettext("Container Page")));
+    let details_items = [
+        (gettext("Logs"), "<Control>1"),
+        (gettext("Inspect"), "<Control>2"),
+        (gettext("Exec"), "<Control>3"),
+        (gettext("Files"), "<Control>4"),
+        (gettext("Stats"), "<Control>5"),
+        (gettext("Start or Stop"), "<Control><Shift>s"),
+        (gettext("Pause or Resume"), "<Control><Shift>p"),
+        (gettext("Restart"), "<Control><Shift>r"),
+        (gettext("Delete"), "<Control>Delete"),
+    ];
+    for (title, accel) in details_items {
+        details.add(adw::ShortcutsItem::new(&title, accel));
+    }
+    dialog.add(details);
     let nav = adw::ShortcutsSection::new(Some(&gettext("Navigation")));
     for (i, title) in [
         gettext("Containers"),

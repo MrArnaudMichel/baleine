@@ -20,6 +20,14 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
         return;
     };
     let dir = std::env::var("BALEINE_SHOT_DIR").unwrap_or_else(|_| ".".into());
+    // Without a browser attached, Broadway's frame clock does not advance, so
+    // animations never end: dialogs would stay invisible, at the start of
+    // their opening transition. Show every state change at once instead.
+    if let Some(settings) = gtk::Settings::default() {
+        settings.set_gtk_enable_animations(false);
+        // GNOME's default window buttons (Broadway shows all three).
+        settings.set_gtk_decoration_layout(Some("appmenu:close"));
+    }
     let cmds: Vec<String> = script
         .split(';')
         .map(|s| s.trim().to_string())
@@ -44,9 +52,37 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         Some(&arg.parse::<i32>().unwrap_or(0).to_variant()),
                     );
                 }
+                // actionv:<action>=<string parameter>
+                "actionv" => {
+                    if let Some((name, value)) = arg.split_once('=')
+                        && let Err(e) =
+                            WidgetExt::activate_action(&window, name, Some(&value.to_variant()))
+                    {
+                        eprintln!("baleine: action {name} failed: {e}");
+                    }
+                }
                 "action" => {
-                    if let Err(e) = WidgetExt::activate_action(&window, arg, None) {
-                        eprintln!("baleine: action {arg} failed: {e}");
+                    // Window and application actions, then those of the
+                    // visible page (its widgets see the page's action groups).
+                    let page = find_last(&window.clone().upcast(), &|w| {
+                        w.is::<adw::NavigationPage>() && w.is_mapped()
+                    })
+                    .and_then(|p| p.first_child());
+                    let done = WidgetExt::activate_action(&window, arg, None).is_ok()
+                        || page.is_some_and(|p| p.activate_action(arg, None).is_ok());
+                    if !done {
+                        eprintln!("baleine: action {arg} failed");
+                    }
+                }
+                // expand:<title>: open an expander row.
+                "expand" => {
+                    if let Some(r) = find(&window.clone().upcast(), &|w| {
+                        w.downcast_ref::<adw::ExpanderRow>()
+                            .map(|r| r.is_mapped() && r.title() == arg)
+                            .unwrap_or(false)
+                    }) && let Ok(r) = r.downcast::<adw::ExpanderRow>()
+                    {
+                        r.set_expanded(true);
                     }
                 }
                 "row" => {
@@ -58,20 +94,88 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                                     && (arg.is_empty() || r.title() == arg)
                             })
                             .unwrap_or(false)
-                    }) {
-                        ActionRowExt::activate(&row.downcast::<adw::ActionRow>().unwrap());
+                    }) && let Ok(row) = row.downcast::<adw::ActionRow>()
+                    {
+                        ActionRowExt::activate(&row);
                     }
+                }
+                // rowaction:<row title>|<action>: an action of a row's menu.
+                "rowaction" => {
+                    if let Some((title, action)) = arg.split_once('|') {
+                        let row = find(&window.clone().upcast(), &|w| {
+                            w.downcast_ref::<adw::PreferencesRow>()
+                                .is_some_and(|r| r.is_mapped() && r.title() == title)
+                        });
+                        if !row.is_some_and(|r| r.activate_action(action, None).is_ok()) {
+                            eprintln!("baleine: row action {arg} failed");
+                        }
+                    }
+                }
+                // scroll:<pixels>: scroll the visible page.
+                "scroll" => {
+                    if let Some(sw) = find_last(&window.clone().upcast(), &|w| {
+                        w.downcast_ref::<gtk::ScrolledWindow>().is_some_and(|s| {
+                            s.is_mapped() && s.vadjustment().upper() > s.height() as f64
+                        })
+                    }) && let Ok(sw) = sw.downcast::<gtk::ScrolledWindow>()
+                    {
+                        let adj = sw.vadjustment();
+                        adj.set_value(arg.parse::<f64>().unwrap_or(adj.upper()));
+                    }
+                }
+                // click:<tooltip>: click the visible button with this tooltip.
+                "click" => {
+                    match find_last(&window.clone().upcast(), &|w| {
+                        w.is_mapped()
+                            && w.is::<gtk::Button>()
+                            && (w.tooltip_text().is_some_and(|t| t == arg)
+                                || w.downcast_ref::<gtk::Button>()
+                                    .and_then(|b| b.label())
+                                    .is_some_and(|l| l.replace('_', "") == arg))
+                    }) {
+                        Some(b) => {
+                            if let Some(t) = b.downcast_ref::<gtk::ToggleButton>() {
+                                t.set_active(!t.is_active());
+                            } else if let Some(b) = b.downcast_ref::<gtk::Button>() {
+                                b.emit_clicked();
+                            }
+                        }
+                        None => eprintln!("baleine: no button “{arg}”"),
+                    }
+                }
+                // measure:<px>: list visible widgets wider than px at minimum.
+                "measure" => {
+                    let limit: i32 = arg.parse().unwrap_or(360);
+                    fn walk(w: &gtk::Widget, limit: i32, depth: usize) {
+                        if !w.is_visible() {
+                            return;
+                        }
+                        let (min, _, _, _) = w.measure(gtk::Orientation::Horizontal, -1);
+                        if min > limit {
+                            eprintln!(
+                                "baleine: {}{} {} min={min} width={}",
+                                " ".repeat(depth),
+                                w.type_().name(),
+                                w.css_classes().join("."),
+                                w.width()
+                            );
+                            let mut c = w.first_child();
+                            while let Some(x) = c {
+                                walk(&x, limit, depth + 1);
+                                c = x.next_sibling();
+                            }
+                        }
+                    }
+                    walk(window.upcast_ref(), limit, 0);
                 }
                 "tab" => {
                     if let Some(stack) = find_last(&window.clone().upcast(), &|w| {
                         w.downcast_ref::<adw::ViewStack>()
                             .map(|s| s.is_mapped())
                             .unwrap_or(false)
-                    }) {
-                        stack
-                            .downcast::<adw::ViewStack>()
-                            .unwrap()
-                            .set_visible_child_name(arg);
+                    }) && let Ok(stack) = stack.downcast::<adw::ViewStack>()
+                    {
+                        stack.set_visible_child_name(arg);
                     }
                 }
                 "back" => {
@@ -81,8 +185,9 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         w.downcast_ref::<adw::NavigationView>()
                             .map(|n| n.is_mapped())
                             .unwrap_or(false)
-                    }) {
-                        nav.downcast::<adw::NavigationView>().unwrap().pop();
+                    }) && let Ok(nav) = nav.downcast::<adw::NavigationView>()
+                    {
+                        nav.pop();
                     }
                 }
                 "size" => {
@@ -96,8 +201,9 @@ pub fn maybe_run(window: &adw::ApplicationWindow) {
                         w.downcast_ref::<gtk::SearchEntry>()
                             .map(|s| s.is_mapped())
                             .unwrap_or(false)
-                    }) {
-                        e.downcast::<gtk::SearchEntry>().unwrap().set_text(arg);
+                    }) && let Ok(e) = e.downcast::<gtk::SearchEntry>()
+                    {
+                        e.set_text(arg);
                     }
                 }
                 "dialog" => eprintln!(

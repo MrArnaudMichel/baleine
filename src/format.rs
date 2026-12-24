@@ -53,7 +53,7 @@ pub fn ago(ts: i64) -> String {
     if ts <= 0 {
         return gettext("unknown");
     }
-    let now = chrono::Utc::now().timestamp();
+    let now = now();
     let d = (now - ts).max(0);
     if d < 60 {
         gettext("just now")
@@ -70,19 +70,33 @@ pub fn ago(ts: i64) -> String {
     }
 }
 
-/// Parse an RFC 3339 date as returned by the engine into a unix timestamp.
-pub fn parse_date(s: &str) -> i64 {
-    chrono::DateTime::parse_from_rfc3339(s)
-        .map(|d| d.timestamp())
+/// The current unix time, in seconds.
+pub fn now() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
         .unwrap_or(0)
 }
 
+/// Parse an RFC 3339 date as returned by the engine into a unix timestamp
+/// (0 if it cannot be parsed, or for the engine's "zero" date).
+pub fn parse_date(s: &str) -> i64 {
+    gtk::glib::DateTime::from_iso8601(s, None)
+        .map(|d| d.to_unix().max(0))
+        .unwrap_or(0)
+}
+
+/// Format a unix timestamp in local time with a strftime-like pattern.
+pub fn local_time(ts: i64, pattern: &str) -> String {
+    gtk::glib::DateTime::from_unix_local(ts)
+        .ok()
+        .and_then(|d| d.format(pattern).ok())
+        .map(|s| s.to_string())
+        .unwrap_or_else(|| String::from("—"))
+}
+
 pub fn datetime(ts: i64) -> String {
-    use chrono::TimeZone;
-    match chrono::Local.timestamp_opt(ts, 0) {
-        chrono::LocalResult::Single(d) => d.format("%Y-%m-%d %H:%M:%S").to_string(),
-        _ => String::from("—"),
-    }
+    local_time(ts, "%Y-%m-%d %H:%M:%S")
 }
 
 pub fn duration(secs: u64) -> String {
@@ -276,5 +290,20 @@ mod tests {
     #[test]
     fn ids() {
         assert_eq!(short_id("sha256:0123456789abcdef0123"), "0123456789ab");
+    }
+}
+
+#[cfg(test)]
+mod date_tests {
+    use super::*;
+
+    #[test]
+    fn parses_engine_dates() {
+        assert_eq!(parse_date("2024-01-02T03:04:05Z"), 1704164645);
+        // Docker and Podman send nanoseconds and offsets.
+        assert_eq!(parse_date("2024-01-02T03:04:05.123456789Z"), 1704164645);
+        assert_eq!(parse_date("2024-01-02T05:04:05.5+02:00"), 1704164645);
+        assert_eq!(parse_date("0001-01-01T00:00:00Z"), 0);
+        assert_eq!(parse_date("garbage"), 0);
     }
 }

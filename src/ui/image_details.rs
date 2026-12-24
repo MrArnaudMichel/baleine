@@ -4,7 +4,7 @@ use super::{Ctx, widgets};
 use crate::api;
 use crate::format;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::glib;
 use std::rc::Rc;
 
@@ -61,9 +61,24 @@ pub fn open(ctx: &Rc<Ctx>, reference: String) {
                     row.add_css_class("property");
                     row.set_subtitle_selectable(true);
                     general.add(&row);
+                    row
                 };
                 let id = inspect.id.clone().unwrap_or_default();
-                add(&gettext("ID"), &id);
+                add(&gettext("ID"), &id)
+                    .add_suffix(&widgets::copy_button(&ctx, &id, &gettext("Copy ID")));
+                if let Some(digest) = inspect
+                    .repo_digests
+                    .as_ref()
+                    .and_then(|d| d.first())
+                    .and_then(|d| d.split_once('@'))
+                    .map(|(_, d)| d.to_string())
+                {
+                    add(&gettext("Digest"), &digest).add_suffix(&widgets::copy_button(
+                        &ctx,
+                        &digest,
+                        &gettext("Copy Digest"),
+                    ));
+                }
                 add(
                     &gettext("Tags"),
                     &inspect.repo_tags.clone().unwrap_or_default().join(", "),
@@ -133,7 +148,7 @@ pub fn open(ctx: &Rc<Ctx>, reference: String) {
                 let layers = adw::PreferencesGroup::builder()
                     .title(gettext("Layers"))
                     .description(
-                        gettext("{} layers, newest first")
+                        ngettext("{} layer, newest first", "{} layers, newest first", history.len() as u32)
                             .replace("{}", &history.len().to_string()),
                     )
                     .build();
@@ -182,6 +197,7 @@ pub fn open(ctx: &Rc<Ctx>, reference: String) {
                     containers: containers.len() as i64,
                     in_use: !containers.is_empty(),
                     dangling: false,
+                    digests: inspect.repo_digests.clone().unwrap_or_default(),
                 };
                 let ctx3 = ctx.clone();
                 let reference = page2.title().to_string();

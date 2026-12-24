@@ -1,0 +1,28 @@
+# Licenses, RustSec advisories and sources of the dependencies (deny.toml),
+# on every pull request touching them and every week for new advisories.
+name: Dependencies
+
+on:
+  pull_request:
+    paths: [Cargo.toml, Cargo.lock, deny.toml, build-aux/cargo-sources.json]
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cargo-deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: EmbarkStudios/cargo-deny-action@v2
+  cargo-sources:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: build-aux/cargo-sources.json matches Cargo.lock
+        run: |
+          cargo xtask cargo-sources /tmp/cargo-sources.json
+          diff -u build-aux/cargo-sources.json /tmp/cargo-sources.json

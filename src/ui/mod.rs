@@ -3,27 +3,36 @@
 //! content navigation stack.
 
 pub mod builds;
+pub mod compose;
 pub mod container_details;
 pub mod containers;
 pub mod dialogs;
 pub mod engine_page;
 pub mod files;
+pub mod history;
 pub mod hub;
 pub mod image_details;
 pub mod images;
 pub mod logs;
 pub mod networks;
+pub mod palette;
 pub mod preferences;
+pub mod registries;
 pub mod run_dialog;
+pub mod scan;
+pub mod secrets;
+pub mod selection;
 pub mod stats;
+pub mod tasks;
 pub mod terminal;
 pub mod volumes;
+pub mod welcome;
 pub mod widgets;
 pub mod window;
 
 use adw::prelude::*;
 use gettextrs::gettext;
-use gtk::glib;
+use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;
@@ -39,17 +48,63 @@ pub struct Ctx {
     pub engine: RefCell<Option<crate::engine::EngineInfo>>,
     /// Called to jump to another section (set by the window).
     pub navigate: RefCell<Option<Rc<dyn Fn(window::Section)>>>,
+    /// Called to show a section with a search (set by the window).
+    pub search_in: RefCell<Option<Rc<dyn Fn(window::Section, String)>>>,
     /// Called when the connection is lost or must be re-established.
     pub reconnect: RefCell<Option<Rc<dyn Fn()>>>,
     /// Aggregated container resource usage shown in the sidebar footer.
     pub usage_label: gtk::Label,
     /// Start (true) or stop (false) the engine through host commands.
     pub engine_control: RefCell<Option<Rc<dyn Fn(bool)>>>,
+    /// Long-running operations, shown in the sidebar header.
+    pub tasks: Rc<tasks::TaskList>,
+    /// Resource usage of the containers over the last hour.
+    pub history: Rc<history::UsageHistory>,
+    /// Window width class, see [`Layout`].
+    layout: Cell<Layout>,
+    layout_listeners: RefCell<Vec<Box<dyn Fn(Layout) -> bool>>>,
     /// Detail pages pushed on the navigation stack, kept alive while present.
     alive: RefCell<Vec<(adw::NavigationPage, Rc<dyn std::any::Any>)>>,
 }
 
+/// How much room the window has, from its breakpoints.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Layout {
+    Wide,
+    /// At most 720 sp: tabs move to the bottom.
+    Medium,
+    /// At most 640 sp: the sidebar folds.
+    Compact,
+    /// At most 500 sp (phones): secondary content hides, buttons lose
+    /// their labels.
+    Narrow,
+}
+
 impl Ctx {
+    pub fn layout(&self) -> Layout {
+        self.layout.get()
+    }
+
+    /// Call `f` with the layout now and whenever it changes, while it
+    /// returns true (return false once its widgets are gone).
+    pub fn on_layout(&self, f: impl Fn(Layout) -> bool + 'static) {
+        if f(self.layout.get()) {
+            self.layout_listeners.borrow_mut().push(Box::new(f));
+        }
+    }
+
+    pub fn set_layout(&self, l: Layout) {
+        if self.layout.replace(l) != l {
+            // Listeners may add listeners: call them outside the borrow.
+            let listeners = std::mem::take(&mut *self.layout_listeners.borrow_mut());
+            let kept: Vec<_> = listeners.into_iter().filter(|f| f(l)).collect();
+            let mut current = self.layout_listeners.borrow_mut();
+            let added = std::mem::take(&mut *current);
+            *current = kept;
+            current.extend(added);
+        }
+    }
+
     pub fn new(
         window: adw::ApplicationWindow,
         toasts: adw::ToastOverlay,
@@ -63,9 +118,14 @@ impl Ctx {
             refresh_pending: Cell::new(false),
             engine: RefCell::new(None),
             navigate: RefCell::new(None),
+            search_in: RefCell::new(None),
             reconnect: RefCell::new(None),
             usage_label: gtk::Label::new(None),
             engine_control: RefCell::new(None),
+            tasks: tasks::TaskList::new(),
+            history: Default::default(),
+            layout: Cell::new(Layout::Wide),
+            layout_listeners: RefCell::new(Vec::new()),
             alive: RefCell::new(Vec::new()),
         });
         let weak = Rc::downgrade(&ctx);
@@ -101,7 +161,7 @@ impl Ctx {
     pub fn error(&self, context: &str, err: &anyhow::Error) {
         let full = format!("{err:#}");
         eprintln!("baleine: {context}: {full}");
-        let first = full.lines().next().unwrap_or_default();
+        let first = short_error(full.lines().next().unwrap_or_default());
         let short: String = if first.chars().count() > 90 {
             format!("{}…", first.chars().take(90).collect::<String>())
         } else {
@@ -179,6 +239,76 @@ impl Ctx {
         });
     }
 
+    /// Like [`Ctx::spawn`] for a long operation: it is listed in the
+    /// operations popover under `title` and can be cancelled from there.
+    /// Nothing is shown when the user cancels it.
+    pub fn spawn_task<T, F>(
+        self: &Rc<Self>,
+        what: impl Into<String>,
+        title: &str,
+        fut: F,
+        on_ok: impl FnOnce(T) + 'static,
+    ) where
+        F: Future<Output = anyhow::Result<T>> + Send + 'static,
+        T: Send + 'static,
+    {
+        let what = what.into();
+        let (fut, abort) = crate::runtime::abortable(fut);
+        let task = self
+            .tasks
+            .start(title, Some(Box::new(move || abort.abort())));
+        task.set_status(&gettext("In progress…"));
+        // Stops by itself once the task is done.
+        {
+            let task = Rc::downgrade(&task);
+            glib::timeout_add_local(std::time::Duration::from_millis(200), move || {
+                match task.upgrade() {
+                    Some(t) if !t.is_done() => {
+                        t.set_fraction(None);
+                        glib::ControlFlow::Continue
+                    }
+                    _ => glib::ControlFlow::Break,
+                }
+            });
+        }
+        let ctx = self.clone();
+        let title = title.to_string();
+        glib::spawn_future_local(async move {
+            let result = fut.await;
+            task.finish();
+            match result {
+                Ok(v) => {
+                    ctx.notify_done(&title, None);
+                    on_ok(v)
+                }
+                Err(e) if e.is::<crate::runtime::Cancelled>() => {}
+                Err(e) => {
+                    ctx.notify_done(&title, Some(&what));
+                    ctx.error(&what, &e)
+                }
+            }
+        });
+    }
+
+    /// Tell the desktop that a long task ended, if the window is in the
+    /// background (a toast would go unseen). `failed` is the error title.
+    fn notify_done(&self, title: &str, failed: Option<&str>) {
+        if self.window.is_active() || !crate::config::get().notifications {
+            return;
+        }
+        let Some(app) = self.window.application() else {
+            return;
+        };
+        let n = gio::Notification::new(failed.unwrap_or(title));
+        n.set_body(Some(&match failed {
+            Some(_) => title.to_string(),
+            None => gettext("Done"),
+        }));
+        n.set_icon(&gio::ThemedIcon::new("fr.arnaudmichel.baleine"));
+        n.set_default_action("app.present");
+        app.send_notification(None, &n);
+    }
+
     /// Run an action that changes engine state; toast `done` on success, then refresh.
     pub fn act<F>(self: &Rc<Self>, what: impl Into<String>, fut: F, done: Option<String>)
     where
@@ -250,5 +380,35 @@ impl Ctx {
                 eprintln!("baleine: cannot open uri: {e}");
             }
         });
+    }
+}
+
+/// The part of an engine error worth a toast: without bollard's "Docker
+/// responded with status code 500:" (said of Podman too) nor the stages
+/// Podman prefixes ("container create: running container create option:").
+fn short_error(line: &str) -> &str {
+    let mut s = line;
+    if let Some(rest) = s.strip_prefix("Docker responded with status code ")
+        && let Some((_, msg)) = rest.split_once(": ")
+    {
+        s = msg;
+    }
+    for prefix in ["container create: ", "running container create option: "] {
+        s = s.strip_prefix(prefix).unwrap_or(s);
+    }
+    s
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn short_errors() {
+        assert_eq!(
+            super::short_error(
+                "Docker responded with status code 500: container create: running container create option: names must match [a-zA-Z0-9][a-zA-Z0-9_.-]*: invalid argument"
+            ),
+            "names must match [a-zA-Z0-9][a-zA-Z0-9_.-]*: invalid argument"
+        );
+        assert_eq!(super::short_error("No such container"), "No such container");
     }
 }

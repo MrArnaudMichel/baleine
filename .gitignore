@@ -6,4 +6,6 @@
 
 # IDE
 /.idea/
-__pycache__/
+
+# Flathub submission files (cargo xtask release)
+/flathub

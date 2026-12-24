@@ -30,7 +30,7 @@ impl Section {
         Section::Engine,
     ];
 
-    fn title(self) -> String {
+    pub fn title(self) -> String {
         match self {
             Section::Containers => gettext("Containers"),
             Section::Images => gettext("Images"),
@@ -42,7 +42,7 @@ impl Section {
         }
     }
 
-    fn icon(self) -> &'static str {
+    pub fn icon(self) -> &'static str {
         match self {
             Section::Containers => "container-symbolic",
             Section::Images => "image-layers-symbolic",
@@ -55,7 +55,7 @@ impl Section {
     }
 
     fn index(self) -> usize {
-        Section::ALL.iter().position(|s| *s == self).unwrap()
+        Section::ALL.iter().position(|s| *s == self).unwrap_or(0)
     }
 }
 
@@ -177,17 +177,29 @@ impl Window {
         footer_sub.add_css_class("caption");
         footer_texts.append(&footer_title);
         footer_texts.append(&footer_sub);
-        let footer_button = widgets::icon_button("media-playback-start-symbolic", &gettext("Start Engine"));
+        let footer_button =
+            widgets::icon_button("media-playback-start-symbolic", &gettext("Start Engine"));
         footer_button.set_visible(false);
         footer_row.append(&footer_dot);
         footer_row.append(&footer_texts);
         footer_row.append(&footer_button);
+        footer_row.append(&engine_switcher());
         footer.append(&footer_row);
         ctx.usage_label.set_xalign(0.0);
         ctx.usage_label.add_css_class("caption");
         ctx.usage_label.add_css_class("stat-mini");
         ctx.usage_label.set_visible(false);
-        footer.append(&ctx.usage_label);
+        let usage_button = gtk::Button::builder()
+            .child(&ctx.usage_label)
+            .action_name("win.usage")
+            .tooltip_text(gettext("Resource Usage"))
+            .css_classes(["flat", "usage-button"])
+            .build();
+        ctx.usage_label
+            .bind_property("visible", &usage_button, "visible")
+            .sync_create()
+            .build();
+        footer.append(&usage_button);
 
         let sidebar_header = adw::HeaderBar::new();
         sidebar_header.set_title_widget(Some(&adw::WindowTitle::new("Baleine", "")));
@@ -195,11 +207,14 @@ impl Window {
         let section1 = gio::Menu::new();
         section1.append(Some(&gettext("Pull Image…")), Some("win.pull"));
         section1.append(Some(&gettext("Run Container…")), Some("win.run"));
+        section1.append(Some(&gettext("Open Compose File…")), Some("win.compose"));
+        section1.append(Some(&gettext("Resource Usage")), Some("win.usage"));
         section1.append(Some(&gettext("Refresh")), Some("win.refresh"));
         menu.append_section(None, &section1);
         let section2 = gio::Menu::new();
         section2.append(Some(&gettext("_Preferences")), Some("app.preferences"));
         section2.append(Some(&gettext("_Keyboard Shortcuts")), Some("app.shortcuts"));
+        section2.append(Some(&gettext("_Help")), Some("app.help"));
         section2.append(Some(&gettext("_About Baleine")), Some("app.about"));
         menu.append_section(None, &section2);
         let menu_button = gtk::MenuButton::builder()
@@ -208,7 +223,9 @@ impl Window {
             .primary(true)
             .tooltip_text(gettext("Main Menu"))
             .build();
+        widgets::a11y_from_tooltip(&menu_button);
         sidebar_header.pack_end(&menu_button);
+        sidebar_header.pack_end(&ctx.tasks.button);
 
         let sidebar_toolbar = adw::ToolbarView::new();
         sidebar_toolbar.add_top_bar(&sidebar_header);
@@ -254,7 +271,9 @@ impl Window {
         let podman_btn = widgets::pill_button(&gettext("Use Podman Instead"), false);
         podman_btn.set_halign(gtk::Align::Center);
         podman_btn.set_visible(false);
-        podman_btn.set_tooltip_text(Some(&gettext("Enable Podman’s rootless socket (podman.socket) and connect to it")));
+        podman_btn.set_tooltip_text(Some(&gettext(
+            "Enable Podman’s rootless socket (podman.socket) and connect to it",
+        )));
 
         let manual = gtk::Box::new(gtk::Orientation::Vertical, 8);
         manual.set_margin_top(8);
@@ -332,9 +351,32 @@ impl Window {
         toasts.set_child(Some(&split));
         window.set_content(Some(&toasts));
 
-        let bp = adw::Breakpoint::new(adw::BreakpointCondition::parse("max-width: 640sp").unwrap());
-        bp.add_setter(&split, "collapsed", Some(&true.to_value()));
-        window.add_breakpoint(bp);
+        // Only one breakpoint applies at a time (the last added that
+        // matches): each sets the whole layout, and pages follow it through
+        // Ctx::on_layout instead of adding breakpoints of their own.
+        for (width, layout) in [
+            (720.0, super::Layout::Medium),
+            (640.0, super::Layout::Compact),
+            (500.0, super::Layout::Narrow),
+        ] {
+            let bp = adw::Breakpoint::new(adw::BreakpointCondition::new_length(
+                adw::BreakpointConditionLengthType::MaxWidth,
+                width,
+                adw::LengthUnit::Sp,
+            ));
+            if layout >= super::Layout::Compact {
+                bp.add_setter(&split, "collapsed", Some(&true.to_value()));
+            }
+            let c = ctx.clone();
+            bp.connect_apply(move |_| c.set_layout(layout));
+            let c = ctx.clone();
+            bp.connect_unapply(move |_| {
+                if c.layout() == layout {
+                    c.set_layout(super::Layout::Wide);
+                }
+            });
+            window.add_breakpoint(bp);
+        }
 
         // ── Pages ──
         let pages = Pages {
@@ -383,6 +425,23 @@ impl Window {
         *ctx.navigate.borrow_mut() = Some(Rc::new(move |s| {
             if let Some(w) = w.upgrade() {
                 w.show_section(s);
+            }
+        }));
+        let w = Rc::downgrade(&this);
+        *ctx.search_in.borrow_mut() = Some(Rc::new(move |s, text| {
+            let Some(w) = w.upgrade() else { return };
+            w.show_section(s);
+            if let Some(bar) = w.pages.search_bar(s) {
+                bar.set_search_mode(true);
+                if let Some(entry) = bar
+                    .child()
+                    .and_downcast::<adw::Clamp>()
+                    .and_then(|c| c.child())
+                    .and_downcast::<gtk::SearchEntry>()
+                {
+                    entry.set_text(&text);
+                    entry.set_position(-1);
+                }
             }
         }));
         let w = Rc::downgrade(&this);
@@ -440,7 +499,8 @@ impl Window {
         this.setup_actions();
         this.save_size_on_close();
         this.show_section(Section::Containers);
-        this.sidebar_list.select_row(this.sidebar_list.row_at_index(0).as_ref());
+        this.sidebar_list
+            .select_row(this.sidebar_list.row_at_index(0).as_ref());
         this.connect();
         this
     }
@@ -461,30 +521,89 @@ impl Window {
         widgets::add_action(&group, "pull", move || super::dialogs::pull_prompt(&ctx));
         let ctx = self.ctx.clone();
         widgets::add_action(&group, "run", move || super::run_dialog::open(&ctx, None));
+        let ctx = self.ctx.clone();
+        widgets::add_action(&group, "compose", move || super::compose::open_file(&ctx));
+        let ctx = self.ctx.clone();
+        widgets::add_action(&group, "palette", move || super::palette::open(&ctx));
+        let ctx = self.ctx.clone();
+        widgets::add_action(&group, "usage", move || {
+            if ctx.engine.borrow().is_some() {
+                super::stats::open_overview(&ctx);
+            }
+        });
+        // Open the compose project of a file given as parameter.
+        let ctx = self.ctx.clone();
+        let open_path = gio::SimpleAction::new("compose-path", Some(glib::VariantTy::STRING));
+        open_path.connect_activate(move |_, v| {
+            if let Some(path) = v.and_then(|v| v.get::<String>()) {
+                super::compose::open(
+                    &ctx,
+                    crate::api::compose::ComposeProject::from_file(std::path::Path::new(&path)),
+                );
+            }
+        });
+        group.add_action(&open_path);
         let w = Rc::downgrade(self);
         widgets::add_action(&group, "search", move || {
             if let Some(w) = w.upgrade()
-                && let Some(bar) = w.pages.search_bar(w.current.get()) {
-                    bar.set_search_mode(!bar.is_search_mode());
-                }
+                && let Some(bar) = w.pages.search_bar(w.current.get())
+            {
+                bar.set_search_mode(!bar.is_search_mode());
+            }
         });
         let w = Rc::downgrade(self);
         let section = gio::SimpleAction::new("section", Some(glib::VariantTy::INT32));
         section.connect_activate(move |_, v| {
             if let (Some(w), Some(i)) = (w.upgrade(), v.and_then(|v| v.get::<i32>()))
-                && let Some(s) = Section::ALL.get(i as usize) {
-                    w.show_section(*s);
-                    w.split.set_show_content(true);
-                }
+                && let Some(s) = Section::ALL.get(i as usize)
+            {
+                w.show_section(*s);
+                w.split.set_show_content(true);
+            }
         });
         group.add_action(&section);
+
+        // "auto", "context:<name>" or "host:<address>", from the engine switcher.
+        let target = gio::SimpleAction::new_stateful(
+            "engine",
+            Some(glib::VariantTy::STRING),
+            &current_engine_target().to_variant(),
+        );
+        let w = Rc::downgrade(self);
+        target.connect_activate(move |a, v| {
+            let (Some(w), Some(v)) = (w.upgrade(), v.and_then(|v| v.get::<String>())) else {
+                return;
+            };
+            a.set_state(&v.to_variant());
+            crate::config::update(|s| {
+                if let Some(name) = v.strip_prefix("context:") {
+                    s.connection = "context".into();
+                    s.context = name.into();
+                } else if let Some(host) = v.strip_prefix("host:") {
+                    s.connection = "host".into();
+                    s.host = host.into();
+                } else {
+                    s.connection = "auto".into();
+                }
+            });
+            w.connect();
+        });
+        // Keep the radio marks right when the connection changes elsewhere.
+        let t = target.clone();
+        widgets::add_action(&group, "engine-sync", move || {
+            t.set_state(&current_engine_target().to_variant());
+        });
+        group.add_action(&target);
         self.window.insert_action_group("win", Some(&group));
 
         if let Some(app) = self.window.application() {
             app.set_accels_for_action("win.refresh", &["F5", "<Control>r"]);
             app.set_accels_for_action("win.pull", &["<Control>p"]);
             app.set_accels_for_action("win.run", &["<Control>n"]);
+            app.set_accels_for_action("win.compose", &["<Control>o"]);
+            app.set_accels_for_action("win.usage", &["<Control><Shift>u"]);
             app.set_accels_for_action("win.search", &["<Control>f"]);
+            app.set_accels_for_action("win.palette", &["<Control>k"]);
             for i in 0..Section::ALL.len() {
                 let target = (i as i32).to_variant();
                 let detailed = gio::Action::print_detailed_name("win.section", Some(&target));
@@ -521,16 +640,23 @@ impl Window {
         let page = self.pages.page(s);
         self.ctx.nav.replace(&[page]);
         if let Some(row) = self.sidebar_list.row_at_index(s.index() as i32)
-            && !row.is_selected() {
-                self.sidebar_list.select_row(Some(&row));
-            }
+            && !row.is_selected()
+        {
+            self.sidebar_list.select_row(Some(&row));
+        }
         if let Some(content) = self.split.content() {
             content.set_title(&s.title());
         }
     }
 
     fn set_footer(&self, class: &str, title: &str, sub: &str, show_start: bool) {
-        for c in ["status-running", "status-exited", "status-paused", "status-unhealthy", "status-restarting"] {
+        for c in [
+            "status-running",
+            "status-exited",
+            "status-paused",
+            "status-unhealthy",
+            "status-restarting",
+        ] {
             self.footer_dot.remove_css_class(c);
         }
         self.footer_dot.add_css_class(class);
@@ -568,7 +694,9 @@ impl Window {
             match res {
                 Ok(info) => this.on_connected(info),
                 Err(e) => {
-                    let denied = e.downcast_ref::<engine::PermissionDenied>().map(|p| p.socket.clone());
+                    let denied = e
+                        .downcast_ref::<engine::PermissionDenied>()
+                        .map(|p| p.socket.clone());
                     this.show_down(&format!("{e:#}"), denied);
                 }
             }
@@ -579,9 +707,18 @@ impl Window {
         let was_connected = self.connected.replace(true);
         let product = if info.is_podman() { "Podman" } else { "Docker" };
         let title = gettext("{} running").replace("{}", product);
-        let sub = format!("v{} · {}", info.version, info.host.trim_start_matches("unix://"));
+        let sub = format!(
+            "v{} · {}",
+            info.version,
+            info.host.trim_start_matches("unix://")
+        );
         self.set_footer("status-running", &title, &sub, false);
         *self.ctx.engine.borrow_mut() = Some(info);
+        if !was_connected {
+            glib::spawn_future_local(async {
+                let _ = crate::runtime::run(crate::api::remove_stale_helpers()).await;
+            });
+        }
         self.content_stack.set_visible_child_name("main");
         self.ctx.usage_label.set_visible(true);
         self.start_events();
@@ -598,11 +735,15 @@ impl Window {
     /// Ask for the administrator password and give the user access to the
     /// engine socket, then connect.
     fn grant_access(self: &Rc<Self>, button: gtk::Button) {
-        let Some(socket) = self.denied_socket.borrow().clone() else { return };
+        let Some(socket) = self.denied_socket.borrow().clone() else {
+            return;
+        };
         button.set_sensitive(false);
         let this = self.clone();
         glib::spawn_future_local(async move {
-            let res = crate::runtime::run(async move { engine::grant_socket_access(&socket).await }).await;
+            let res =
+                crate::runtime::run(async move { engine::grant_socket_access(&socket).await })
+                    .await;
             button.set_sensitive(true);
             match res {
                 Ok(engine::GrantResult::Cancelled) => {}
@@ -613,9 +754,9 @@ impl Window {
                             this.ctx.toast(&gettext("Access granted"));
                             this.on_connected(info);
                         }
-                        Err(_) => this.ctx.toast(&gettext(
-                            "Access granted. Log out and back in to finish.",
-                        )),
+                        Err(_) => this
+                            .ctx
+                            .toast(&gettext("Access granted. Log out and back in to finish.")),
                     }
                 }
                 Err(e) => this.ctx.error(&gettext("Cannot grant access"), &e),
@@ -634,9 +775,14 @@ impl Window {
                 Ok(_) => {
                     crate::config::update(|s| s.connection = "auto".into());
                     this.ctx.toast(&gettext("Podman socket enabled"));
-                    glib::timeout_add_local_once(std::time::Duration::from_millis(500), move || this.connect());
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(500),
+                        move || this.connect(),
+                    );
                 }
-                Err(e) => this.ctx.error(&gettext("Cannot enable the Podman socket"), &e),
+                Err(e) => this
+                    .ctx
+                    .error(&gettext("Cannot enable the Podman socket"), &e),
             }
         });
     }
@@ -653,19 +799,27 @@ impl Window {
         self.ctx.usage_label.set_visible(false);
         *self.denied_socket.borrow_mut() = denied.clone();
         if let Some(socket) = &denied {
-            self.set_footer("status-unhealthy", &gettext("Permission denied"), socket, false);
+            self.set_footer(
+                "status-unhealthy",
+                &gettext("Permission denied"),
+                socket,
+                false,
+            );
             self.down_page.set_title(&gettext("Permission Needed"));
             self.down_page.set_description(Some(&gettext(
                 "Docker is running, but your account is not allowed to use it yet.",
             )));
             let this = self.clone();
             glib::spawn_future_local(async move {
-                let available = crate::runtime::run(engine::podman_available()).await;
+                let available = crate::runtime::run(async { Ok(engine::podman_available().await) })
+                    .await
+                    .unwrap_or(false);
                 this.podman_btn.set_visible(available);
             });
         } else {
             self.set_footer("status-exited", &gettext("Engine stopped"), error, true);
-            self.down_page.set_title(&gettext("Container Engine Not Running"));
+            self.down_page
+                .set_title(&gettext("Container Engine Not Running"));
             self.down_page.set_description(Some(&format!(
                 "{}\n\n<small>{}</small>",
                 gettext("Baleine could not reach Docker or Podman. Start the engine, or check the connection settings."),
@@ -690,10 +844,11 @@ impl Window {
         }
     }
 
-    /// Ping the engine periodically to notice when it goes away.
+    /// Ping the engine now and then to notice when it goes away. The event
+    /// stream breaking usually tells first; this is only a safety net.
     fn start_health_check(self: &Rc<Self>) {
         let w = Rc::downgrade(self);
-        glib::timeout_add_local(std::time::Duration::from_secs(5), move || {
+        glib::timeout_add_local(std::time::Duration::from_secs(30), move || {
             let Some(w) = w.upgrade() else {
                 return glib::ControlFlow::Break;
             };
@@ -702,11 +857,15 @@ impl Window {
             }
             let w2 = w.clone();
             glib::spawn_future_local(async move {
-                let r = crate::runtime::run(async { engine::docker()?.ping().await.map_err(anyhow::Error::from) }).await;
+                let r = crate::runtime::run(async {
+                    engine::docker()?.ping().await.map_err(anyhow::Error::from)
+                })
+                .await;
                 if let Err(e) = r
-                    && w2.connected.get() {
-                        w2.on_disconnected(&format!("{e:#}"));
-                    }
+                    && w2.connected.get()
+                {
+                    w2.on_disconnected(&format!("{e:#}"));
+                }
             });
             glib::ControlFlow::Continue
         });
@@ -728,11 +887,14 @@ impl Window {
                     }
                     Err(_) => {
                         // The stream broke: check the connection.
-                        glib::timeout_add_local_once(std::time::Duration::from_secs(2), move || {
-                            if w.connected.get() {
-                                w.connect();
-                            }
-                        });
+                        glib::timeout_add_local_once(
+                            std::time::Duration::from_secs(2),
+                            move || {
+                                if w.connected.get() {
+                                    w.connect();
+                                }
+                            },
+                        );
                         return;
                     }
                 }
@@ -744,10 +906,15 @@ impl Window {
     /// Desktop notification for noteworthy container events, when the window
     /// is not focused.
     fn notify(&self, ev: &crate::api::EngineEvent) {
-        if ev.kind != "container" || !crate::config::get().notifications || self.window.is_active() {
+        if ev.kind != "container" || !crate::config::get().notifications || self.window.is_active()
+        {
             return;
         }
-        let name = if ev.name.is_empty() { crate::format::short_id(&ev.id) } else { ev.name.clone() };
+        let name = if ev.name.is_empty() {
+            crate::format::short_id(&ev.id)
+        } else {
+            ev.name.clone()
+        };
         let (title, body) = match ev.action.as_str() {
             "die" => {
                 let code = ev.attributes.get("exitCode").cloned().unwrap_or_default();
@@ -756,18 +923,37 @@ impl Window {
                 }
                 (
                     gettext("Container exited with an error"),
-                    gettext("{name} exited with code {code}").replace("{name}", &name).replace("{code}", &code),
+                    gettext("{name} exited with code {code}")
+                        .replace("{name}", &name)
+                        .replace("{code}", &code),
                 )
             }
-            "oom" => (gettext("Container out of memory"), gettext("{} was killed by the OOM killer").replace("{}", &name)),
-            a if a.starts_with("health_status: unhealthy") || a == "health_status" && ev.attributes.get("health_status").map(|s| s == "unhealthy").unwrap_or(false) => {
-                (gettext("Container unhealthy"), gettext("{} failed its health check").replace("{}", &name))
+            "oom" => (
+                gettext("Container out of memory"),
+                gettext("{} was killed by the OOM killer").replace("{}", &name),
+            ),
+            a if a.starts_with("health_status: unhealthy")
+                || a == "health_status"
+                    && ev
+                        .attributes
+                        .get("health_status")
+                        .map(|s| s == "unhealthy")
+                        .unwrap_or(false) =>
+            {
+                (
+                    gettext("Container unhealthy"),
+                    gettext("{} failed its health check").replace("{}", &name),
+                )
             }
             _ => return,
         };
         let n = gio::Notification::new(&title);
         n.set_body(Some(&body));
         n.set_icon(&gio::ThemedIcon::new("fr.arnaudmichel.baleine"));
+        let id = ev.id.to_variant();
+        n.set_default_action_and_target_value("app.show-container", Some(&id));
+        n.add_button_with_target_value(&gettext("Show Logs"), "app.show-container", Some(&id));
+        n.add_button_with_target_value(&gettext("Restart"), "app.restart-container", Some(&id));
         if let Some(app) = self.window.application() {
             app.send_notification(Some(&format!("container-{}", ev.id)), &n);
         }
@@ -781,7 +967,10 @@ impl Window {
             match crate::runtime::run(engine::host_command(cmd)).await {
                 Ok(_) => {
                     this.ctx.toast(&gettext("Engine started"));
-                    glib::timeout_add_local_once(std::time::Duration::from_millis(800), move || this.connect());
+                    glib::timeout_add_local_once(
+                        std::time::Duration::from_millis(800),
+                        move || this.connect(),
+                    );
                 }
                 Err(e) => {
                     this.ctx.error(&gettext("Cannot start the engine"), &e);
@@ -805,4 +994,67 @@ impl Window {
             }
         });
     }
+}
+
+fn current_engine_target() -> String {
+    let s = crate::config::get();
+    match s.connection.as_str() {
+        "context" => format!("context:{}", s.context),
+        "host" => format!("host:{}", s.host),
+        _ => "auto".to_string(),
+    }
+}
+
+/// A footer button listing the engines Baleine can switch to: automatic
+/// detection, the Docker contexts and the detected sockets.
+fn engine_switcher() -> gtk::MenuButton {
+    let button = gtk::MenuButton::builder()
+        .icon_name("network-server-symbolic")
+        .tooltip_text(gettext("Switch Engine"))
+        .valign(gtk::Align::Center)
+        .direction(gtk::ArrowType::Up)
+        .build();
+    widgets::a11y_from_tooltip(&button);
+    button.add_css_class("flat");
+    button.set_create_popup_func(|b| {
+        // The radio marks follow the state of win.engine: bring it up to date.
+        let _ = b.activate_action("win.engine-sync", None);
+        let item = |label: &str, target: String| {
+            let i = gio::MenuItem::new(Some(label), None);
+            i.set_action_and_target_value(Some("win.engine"), Some(&target.to_variant()));
+            i
+        };
+        let menu = gio::Menu::new();
+        let auto = gio::Menu::new();
+        auto.append_item(&item(&gettext("Automatic"), "auto".into()));
+        menu.append_section(None, &auto);
+        let contexts = gio::Menu::new();
+        for c in crate::engine::list_contexts() {
+            if c.name != "default" {
+                contexts.append_item(&item(&c.name, format!("context:{}", c.name)));
+            }
+        }
+        if contexts.n_items() > 0 {
+            menu.append_section(Some(&gettext("Docker Contexts")), &contexts);
+        }
+        let sockets = gio::Menu::new();
+        for (name, path) in crate::engine::existing_sockets() {
+            let addr = format!("unix://{}", path.display());
+            sockets.append_item(&item(
+                &format!("{name} — {}", path.display()),
+                format!("host:{addr}"),
+            ));
+        }
+        if sockets.n_items() > 0 {
+            menu.append_section(Some(&gettext("Detected Sockets")), &sockets);
+        }
+        let more = gio::Menu::new();
+        more.append(
+            Some(&gettext("Connection Settings…")),
+            Some("app.preferences"),
+        );
+        menu.append_section(None, &more);
+        b.set_menu_model(Some(&menu));
+    });
+    button
 }

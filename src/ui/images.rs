@@ -4,7 +4,7 @@ use super::{Ctx, dialogs, widgets};
 use crate::api::{self, Image};
 use crate::format;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::collections::HashSet;
@@ -23,6 +23,12 @@ pub struct ImagesPage {
     unused_value: gtk::Label,
     items: RefCell<Vec<Image>>,
     loaded: Cell<bool>,
+    rendered: RefCell<String>,
+    /// Image reference → a newer version exists in its registry.
+    updates: RefCell<std::collections::HashMap<String, bool>>,
+    updates_checked: Cell<Option<std::time::Instant>>,
+    checking: Cell<bool>,
+    selection: Rc<super::selection::Selection>,
 }
 
 impl ImagesPage {
@@ -48,7 +54,18 @@ impl ImagesPage {
             .menu_model(&menu)
             .tooltip_text(gettext("More actions"))
             .build();
+        widgets::a11y_from_tooltip(&more);
         header.pack_end(&more);
+        let selection = super::selection::Selection::new(&ctx, &header, &toolbar);
+        let sort = widgets::sort_button(
+            &[
+                (gettext("Newest First"), "created"),
+                (gettext("Name"), "name"),
+                (gettext("Size"), "size"),
+            ],
+            "img.sort",
+        );
+        header.pack_end(&sort);
         let (search_bar, search) =
             widgets::search_bar(&header, &toolbar, &gettext("Search images"));
 
@@ -96,6 +113,7 @@ impl ImagesPage {
         eb.append(&b1);
         eb.append(&b2);
         empty.set_child(Some(&eb));
+        widgets::stack_on_narrow(&ctx, &eb);
 
         let stack = gtk::Stack::new();
         stack.add_named(&widgets::spinner_page(), Some("loading"));
@@ -103,6 +121,7 @@ impl ImagesPage {
         stack.add_named(&widgets::page_body(&body), Some("list"));
         toolbar.set_content(Some(&stack));
 
+        widgets::narrow_header(&ctx, &header, &[sort.clone().upcast()]);
         let this = Rc::new(Self {
             page,
             search_bar,
@@ -116,9 +135,58 @@ impl ImagesPage {
             unused_value,
             items: RefCell::new(Vec::new()),
             loaded: Cell::new(false),
+            rendered: RefCell::new(String::new()),
+            selection,
+            updates: RefCell::new(Default::default()),
+            updates_checked: Cell::new(None),
+            checking: Cell::new(false),
         });
 
         let group = gio::SimpleActionGroup::new();
+        let sort = gio::SimpleAction::new_stateful(
+            "sort",
+            Some(glib::VariantTy::STRING),
+            &crate::config::get().image_sort.to_variant(),
+        );
+        {
+            let w = Rc::downgrade(&this);
+            let (pull, cards) = (pull.clone(), cards.clone());
+            ctx.on_layout(move |l| {
+                let Some(w) = w.upgrade() else { return false };
+                let narrow = l >= super::Layout::Narrow;
+                widgets::compact(&pull, narrow);
+                cards.set_visible(!narrow);
+                // Before the first load, the list shows its spinner.
+                if w.loaded.get() {
+                    w.rebuild();
+                }
+                true
+            });
+        }
+        let w = Rc::downgrade(&this);
+        this.selection.connect_changed(move || {
+            if let Some(w) = w.upgrade() {
+                w.rebuild();
+            }
+        });
+        let w = Rc::downgrade(&this);
+        this.selection.delete.connect_clicked(move |_| {
+            if let Some(w) = w.upgrade() {
+                w.delete_selected();
+            }
+        });
+        let w = Rc::downgrade(&this);
+        sort.connect_activate(move |a, v| {
+            let Some(v) = v.and_then(|v| v.get::<String>()) else {
+                return;
+            };
+            a.set_state(&v.to_variant());
+            crate::config::update(|s| s.image_sort = v);
+            if let Some(w) = w.upgrade() {
+                w.rebuild();
+            }
+        });
+        group.add_action(&sort);
         let w = Rc::downgrade(&this);
         widgets::add_action(&group, "load", move || {
             if let Some(w) = w.upgrade() {
@@ -176,15 +244,83 @@ impl ImagesPage {
             move |items| {
                 if let Some(w) = w.upgrade() {
                     w.loaded.set(true);
+                    let refs: HashSet<String> = items.iter().map(|i| i.reference()).collect();
+                    w.selection.retain(|r| refs.contains(r));
                     *w.items.borrow_mut() = items;
                     w.rebuild();
+                    w.check_updates();
                 }
             },
         );
     }
 
+    /// Ask the registries whether newer versions of the images exist: for
+    /// new images, and for all of them every six hours.
+    fn check_updates(self: &Rc<Self>) {
+        const EVERY: std::time::Duration = std::time::Duration::from_secs(6 * 3600);
+        if !crate::config::get().check_image_updates || self.checking.get() {
+            return;
+        }
+        let stale = self
+            .updates_checked
+            .get()
+            .is_none_or(|t| t.elapsed() > EVERY);
+        let known = self.updates.borrow().clone();
+        let todo: Vec<(String, Vec<String>)> = self
+            .items
+            .borrow()
+            .iter()
+            .filter(|i| !i.dangling && !i.digests.is_empty())
+            .filter(|i| stale || !known.contains_key(&i.reference()))
+            .map(|i| (i.reference(), i.digests.clone()))
+            .collect();
+        if todo.is_empty() {
+            return;
+        }
+        self.checking.set(true);
+        let w = Rc::downgrade(self);
+        glib::spawn_future_local(async move {
+            let r = crate::runtime::run(api::updates_available(todo)).await;
+            let Some(w) = w.upgrade() else { return };
+            w.checking.set(false);
+            if let Ok(found) = r {
+                if w.updates_checked.get().is_none_or(|t| t.elapsed() > EVERY) {
+                    w.updates_checked.set(Some(std::time::Instant::now()));
+                }
+                w.updates.borrow_mut().extend(found);
+                w.rebuild();
+            }
+        });
+    }
+
     fn rebuild(self: &Rc<Self>) {
-        let items = self.items.borrow().clone();
+        let mut items = self.items.borrow().clone();
+        match crate::config::get().image_sort.as_str() {
+            "name" => items.sort_by_key(|i| (i.repo.to_lowercase(), i.tag.clone())),
+            "size" => items.sort_by_key(|i| std::cmp::Reverse(i.size)),
+            _ => items.sort_by_key(|i| std::cmp::Reverse(i.created)),
+        }
+        let fingerprint = format!(
+            "{}|{}|{:?}|{}|{}|{:?}|{:?}",
+            self.narrow(),
+            self.selection.state(),
+            self.updates
+                .borrow()
+                .iter()
+                .filter(|(_, u)| **u)
+                .collect::<std::collections::BTreeMap<_, _>>(),
+            self.search.text(),
+            self.filter.active_name().unwrap_or_default(),
+            crate::config::get().image_sort,
+            items
+                .iter()
+                .map(|i| (&i.id, &i.repo, &i.tag, i.in_use, i.size, i.created))
+                .collect::<Vec<_>>()
+        );
+        if *self.rendered.borrow() == fingerprint && self.list.first_child().is_some() {
+            return;
+        }
+        *self.rendered.borrow_mut() = fingerprint;
         widgets::clear_list(&self.list);
         // Summary (count each image id once)
         let mut seen = HashSet::new();
@@ -213,6 +349,7 @@ impl ImagesPage {
             .map(|s| s.to_string())
             .unwrap_or_default();
         let mut count = 0;
+        self.selection.begin();
         for img in items.iter().filter(|i| match f.as_str() {
             "used" => i.in_use,
             "unused" => !i.in_use,
@@ -230,15 +367,32 @@ impl ImagesPage {
             count += 1;
         }
         if count == 0 {
-            self.list.append(&widgets::placeholder_row(&gettext(
-                "No images match the current filters",
-            )));
+            let w = Rc::downgrade(self);
+            self.list.append(&widgets::no_match_row(
+                &gettext("No images match the current filters"),
+                move || {
+                    if let Some(w) = w.upgrade() {
+                        w.search.set_text("");
+                        w.filter.set_active_name(Some("all"));
+                    }
+                },
+            ));
         }
     }
 
+    fn narrow(&self) -> bool {
+        self.ctx.layout() >= super::Layout::Narrow
+    }
+
     fn image_row(self: &Rc<Self>, img: &Image) -> adw::ActionRow {
+        let narrow = self.narrow();
         let row = widgets::plain_row(
-            &img.repo,
+            // Phones: the tag joins the name instead of a chip.
+            &if narrow && !img.dangling {
+                img.reference()
+            } else {
+                img.repo.clone()
+            },
             &format!(
                 "{}  ·  {}  ·  {}",
                 format::short_id(&img.id),
@@ -248,37 +402,160 @@ impl ImagesPage {
         );
         row.set_activatable(true);
         row.add_prefix(&gtk::Image::from_icon_name("image-layers-symbolic"));
-        row.add_suffix(&widgets::chip(
-            &img.tag,
-            Some(if img.dangling {
-                "chip-warning"
-            } else {
-                "chip-neutral"
-            }),
-        ));
-        if img.in_use {
+        let selecting = self.selection.active();
+        if selecting {
+            let check = self.selection.check(&img.reference());
+            row.add_prefix(&check);
+            row.set_activatable_widget(Some(&check));
+        }
+        if !narrow {
+            row.add_suffix(&widgets::chip(
+                &img.tag,
+                Some(if img.dangling {
+                    "chip-warning"
+                } else {
+                    "chip-neutral"
+                }),
+            ));
+        }
+        if img.in_use && !narrow {
             row.add_suffix(&widgets::chip(&gettext("In use"), Some("chip-success")));
+        }
+        if self.updates.borrow().get(&img.reference()) == Some(&true) {
+            let update = gtk::Button::with_label(&gettext("Update"));
+            update.add_css_class("chip");
+            update.set_valign(gtk::Align::Center);
+            update.set_tooltip_text(Some(&gettext(
+                "A newer version is available in the registry: pull it",
+            )));
+            let ctx = self.ctx.clone();
+            let r = img.reference();
+            let w = Rc::downgrade(self);
+            update.connect_clicked(move |_| {
+                let w = w.clone();
+                let r2 = r.clone();
+                dialogs::pull(
+                    &ctx,
+                    r.clone(),
+                    Some(Box::new(move || {
+                        if let Some(w) = w.upgrade() {
+                            w.updates.borrow_mut().insert(r2.clone(), false);
+                        }
+                    })),
+                );
+            });
+            row.add_suffix(&update);
         }
         let run = widgets::icon_button("media-playback-start-symbolic", &gettext("Run"));
         let ctx = self.ctx.clone();
         let r = img.reference();
         run.connect_clicked(move |_| super::run_dialog::open(&ctx, Some(r.clone())));
-        row.add_suffix(&run);
+        if !narrow {
+            row.add_suffix(&run);
+        }
 
         let (menu, group) = image_menu(&self.ctx, img);
+        if narrow {
+            // The buttons of the row move to its menu on phones.
+            let s = gio::Menu::new();
+            s.append(Some(&gettext("Run…")), Some("i.run"));
+            s.append(Some(&gettext("Delete")), Some("i.delete"));
+            menu.prepend_section(None, &s);
+            let (ctx, r) = (self.ctx.clone(), img.reference());
+            widgets::add_action(&group, "run", move || {
+                super::run_dialog::open(&ctx, Some(r.clone()))
+            });
+            let (ctx, im) = (self.ctx.clone(), img.clone());
+            widgets::add_action(&group, "delete", move || delete_image(&ctx, &im, None));
+        }
         row.insert_action_group("i", Some(&group));
         row.add_suffix(&widgets::menu_button(&menu, &gettext("More actions")));
 
-        let delete = widgets::icon_button("user-trash-symbolic", &gettext("Delete"));
-        let ctx = self.ctx.clone();
-        let im = img.clone();
-        delete.connect_clicked(move |_| delete_image(&ctx, &im, None));
-        row.add_suffix(&delete);
+        if !narrow {
+            let delete = widgets::icon_button("user-trash-symbolic", &gettext("Delete"));
+            let ctx = self.ctx.clone();
+            let im = img.clone();
+            delete.connect_clicked(move |_| delete_image(&ctx, &im, None));
+            row.add_suffix(&delete);
+        }
 
-        let ctx = self.ctx.clone();
-        let r = img.reference();
-        row.connect_activated(move |_| super::image_details::open(&ctx, r.clone()));
+        if !selecting {
+            let ctx = self.ctx.clone();
+            let r = img.reference();
+            row.connect_activated(move |_| super::image_details::open(&ctx, r.clone()));
+        }
         row
+    }
+
+    /// Delete the selected images.
+    fn delete_selected(self: &Rc<Self>) {
+        let ids = self.selection.ids();
+        let images: Vec<Image> = self
+            .items
+            .borrow()
+            .iter()
+            .filter(|i| ids.contains(&i.reference()))
+            .cloned()
+            .collect();
+        if images.is_empty() {
+            return;
+        }
+        let w = Rc::downgrade(self);
+        let ctx = self.ctx.clone();
+        glib::spawn_future_local(async move {
+            let n = images.len();
+            let in_use = images.iter().filter(|i| i.in_use).count();
+            let mut body = ngettext(
+                "{} image will be deleted from this machine.",
+                "{} images will be deleted from this machine.",
+                n as u32,
+            )
+            .replace("{}", &n.to_string());
+            if in_use > 0 {
+                body.push(' ');
+                body.push_str(
+                    &ngettext(
+                        "{} of them is used by containers and will be kept.",
+                        "{} of them are used by containers and will be kept.",
+                        in_use as u32,
+                    )
+                    .replace("{}", &in_use.to_string()),
+                );
+            }
+            if !ctx
+                .confirm(&gettext("Delete Images?"), &body, &gettext("Delete"), true)
+                .await
+            {
+                return;
+            }
+            // Images used by containers are not forced: removing them would
+            // need the containers removed first.
+            let todo: Vec<(String, bool)> = images
+                .into_iter()
+                .filter(|i| !i.in_use)
+                .map(|i| (i.reference(), i.all_tags.len() > 1))
+                .collect();
+            let done = todo.len();
+            ctx.act(
+                gettext("Cannot delete some images"),
+                async move {
+                    let results = futures_util::future::join_all(
+                        todo.into_iter()
+                            .map(|(r, force)| api::remove_image(r, force)),
+                    )
+                    .await;
+                    results.into_iter().collect::<anyhow::Result<Vec<_>>>()?;
+                    Ok(())
+                },
+                Some(
+                    ngettext("{} image deleted", "{} images deleted", done as u32)
+                        .replace("{}", &done.to_string()),
+                ),
+            );
+            if let Some(w) = w.upgrade() {
+                w.selection.finish();
+            }
+        });
     }
 
     fn prune(self: &Rc<Self>, all: bool) {
@@ -306,7 +583,7 @@ impl ImagesPage {
                 api::prune_images(all),
                 move |(n, space)| {
                     c2.toast(
-                        &gettext("{n} images removed, {size} reclaimed")
+                        &ngettext("{n} image removed, {size} reclaimed", "{n} images removed, {size} reclaimed", n as u32)
                             .replace("{n}", &n.to_string())
                             .replace("{size}", &format::bytes(space)),
                     );
@@ -334,10 +611,14 @@ impl ImagesPage {
                 return;
             };
             let Some(path) = file.path() else { return };
-            ctx.toast(&gettext("Loading image…"));
             let c2 = ctx.clone();
-            ctx.spawn(
+            let title = gettext("Loading {}").replace(
+                "{}",
+                &path.file_name().unwrap_or_default().to_string_lossy(),
+            );
+            ctx.spawn_task(
                 gettext("Cannot load image"),
+                &title,
                 api::load_image(path),
                 move |msg| {
                     c2.toast(
@@ -372,6 +653,25 @@ pub fn image_menu(ctx: &Rc<Ctx>, img: &Image) -> (gio::Menu, gio::SimpleActionGr
     s2.append(Some(&gettext("Inspect")), Some("i.inspect"));
     s2.append(Some(&gettext("Copy ID")), Some("i.copy"));
     menu.append_section(None, &s2);
+    if !img.dangling {
+        let s3 = gio::Menu::new();
+        s3.append(Some(&gettext("Scan for Vulnerabilities")), Some("i.scan"));
+        s3.append(
+            Some(&gettext("Export Software Bill of Materials…")),
+            Some("i.sbom"),
+        );
+        menu.append_section(None, &s3);
+    }
+    {
+        let ctx = ctx.clone();
+        let r = r.clone();
+        widgets::add_action(&group, "scan", move || super::scan::scan(&ctx, r.clone()));
+    }
+    {
+        let ctx = ctx.clone();
+        let r = r.clone();
+        widgets::add_action(&group, "sbom", move || super::scan::sbom(&ctx, r.clone()));
+    }
 
     {
         let ctx = ctx.clone();
@@ -434,10 +734,11 @@ pub fn image_menu(ctx: &Rc<Ctx>, img: &Image) -> (gio::Menu, gio::SimpleActionGr
                     return;
                 };
                 let Some(path) = file.path() else { return };
-                ctx.toast(&gettext("Saving image…"));
                 let c2 = ctx.clone();
-                ctx.spawn(
+                let title = gettext("Saving {}").replace("{}", &r);
+                ctx.spawn_task(
                     gettext("Cannot save image"),
+                    &title,
                     api::save_image(r, path),
                     move |n| {
                         c2.toast(

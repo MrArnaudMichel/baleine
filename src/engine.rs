@@ -7,18 +7,33 @@ use std::path::{Path, PathBuf};
 use std::sync::RwLock;
 
 static CLIENT: RwLock<Option<Docker>> = RwLock::new(None);
+/// Address of the connected engine (as given to `client_for_host`).
+static HOST: RwLock<Option<String>> = RwLock::new(None);
+
+/// The Unix socket of the connected engine, if it is reached through one.
+pub fn current_socket() -> Option<PathBuf> {
+    let host = HOST.read().unwrap_or_else(|e| e.into_inner()).clone()?;
+    if let Some(p) = host.strip_prefix("unix://") {
+        Some(PathBuf::from(p))
+    } else if host.starts_with('/') {
+        Some(PathBuf::from(host))
+    } else {
+        None
+    }
+}
 
 /// The shared engine client. Fails if the engine is not connected.
 pub fn docker() -> Result<Docker> {
     CLIENT
         .read()
-        .unwrap()
+        .unwrap_or_else(|e| e.into_inner())
         .clone()
         .ok_or_else(|| anyhow!("The container engine is not connected"))
 }
 
 pub fn disconnect() {
-    *CLIENT.write().unwrap() = None;
+    *CLIENT.write().unwrap_or_else(|e| e.into_inner()) = None;
+    *HOST.write().unwrap_or_else(|e| e.into_inner()) = None;
 }
 
 #[derive(Debug, Clone, Default)]
@@ -125,6 +140,8 @@ pub fn existing_sockets() -> Vec<(String, PathBuf)> {
 pub struct DockerContext {
     pub name: String,
     pub host: String,
+    /// ca.pem, cert.pem and key.pem of a TLS context.
+    pub tls_dir: Option<PathBuf>,
     pub description: String,
     pub current: bool,
 }
@@ -154,6 +171,7 @@ pub fn list_contexts() -> Vec<DockerContext> {
     out.push(DockerContext {
         name: "default".into(),
         host: "unix:///var/run/docker.sock".into(),
+        tls_dir: None,
         description: "Current DOCKER_HOST based configuration".into(),
         current: current == "default",
     });
@@ -177,8 +195,16 @@ pub fn list_contexts() -> Vec<DockerContext> {
                 .as_str()
                 .unwrap_or_default()
                 .to_string();
+            // `docker context create` keeps the certificates under the
+            // SHA-256 of the context name.
+            let digest =
+                gtk::glib::compute_checksum_for_string(gtk::glib::ChecksumType::Sha256, &name)
+                    .map(|d| d.to_string())
+                    .unwrap_or_default();
+            let tls = cfg.join("contexts/tls").join(digest).join("docker");
             out.push(DockerContext {
                 current: current == name,
+                tls_dir: tls.join("ca.pem").exists().then_some(tls),
                 name,
                 host,
                 description,
@@ -188,7 +214,55 @@ pub fn list_contexts() -> Vec<DockerContext> {
     out
 }
 
-fn client_for_host(host: &str) -> Result<Docker> {
+/// Where to find ca.pem, cert.pem and key.pem for a TLS connection.
+fn tls_dir(context_dir: Option<&Path>) -> Option<PathBuf> {
+    let configured = crate::config::get().tls_cert_dir;
+    let candidates = [
+        context_dir.map(Path::to_path_buf),
+        (!configured.is_empty()).then(|| PathBuf::from(configured)),
+        std::env::var_os("DOCKER_CERT_PATH").map(PathBuf::from),
+        docker_config_dir(),
+    ];
+    candidates.into_iter().flatten().find(|d| {
+        ["ca.pem", "cert.pem", "key.pem"]
+            .iter()
+            .all(|f| d.join(f).exists())
+    })
+}
+
+fn client_for_host(host: &str, context_tls: Option<&Path>) -> Result<Docker> {
+    let tls = || -> Result<Docker> {
+        let dir = tls_dir(context_tls).ok_or_else(|| {
+            anyhow!(
+                "TLS needs ca.pem, cert.pem and key.pem: set their directory in Preferences, or DOCKER_CERT_PATH"
+            )
+        })?;
+        Docker::connect_with_ssl(
+            host,
+            &dir.join("key.pem"),
+            &dir.join("cert.pem"),
+            &dir.join("ca.pem"),
+            120,
+            bollard::API_DEFAULT_VERSION,
+        )
+        .with_context(|| format!("cannot use {host}"))
+    };
+    if host.starts_with("ssh://") {
+        // Runs the ssh client: keys and known_hosts come from ~/.ssh, or
+        // from the SSH agent when its socket is available.
+        return Docker::connect_with_ssh(host, 120, bollard::API_DEFAULT_VERSION, None)
+            .with_context(|| format!("cannot use {host}"));
+    }
+    if host.starts_with("https://") {
+        return tls();
+    }
+    if host.starts_with("tcp://")
+        && (context_tls.is_some()
+            || std::env::var_os("DOCKER_TLS_VERIFY").is_some_and(|v| !v.is_empty())
+            || crate::config::get().tls_verify && tls_dir(None).is_some())
+    {
+        return tls();
+    }
     if let Some(path) = host.strip_prefix("unix://") {
         Docker::connect_with_unix(path, 120, bollard::API_DEFAULT_VERSION)
             .with_context(|| format!("cannot use socket {path}"))
@@ -204,8 +278,8 @@ fn client_for_host(host: &str) -> Result<Docker> {
     }
 }
 
-async fn try_host(host: &str) -> Result<(Docker, EngineInfo)> {
-    let docker = client_for_host(host)?;
+async fn try_host(host: &str, context_tls: Option<&Path>) -> Result<(Docker, EngineInfo)> {
+    let docker = client_for_host(host, context_tls)?;
     let docker = docker
         .negotiate_version()
         .await
@@ -278,7 +352,7 @@ fn is_permission_denied(e: &anyhow::Error) -> bool {
     }) || format!("{e:#}").contains("os error 13")
 }
 
-fn shell_quote(s: &str) -> String {
+pub fn shell_quote(s: &str) -> String {
     format!("'{}'", s.replace('\'', "'\\''"))
 }
 
@@ -296,7 +370,11 @@ pub enum GrantResult {
 /// until the daemon re-creates its socket.
 pub async fn grant_socket_access(socket: &str) -> Result<GrantResult> {
     let out = host_command(grant_command(socket)).await?;
-    Ok(if out.contains("BALEINE_CANCELLED") { GrantResult::Cancelled } else { GrantResult::Granted })
+    Ok(if out.contains("BALEINE_CANCELLED") {
+        GrantResult::Cancelled
+    } else {
+        GrantResult::Granted
+    })
 }
 
 fn grant_command(socket: &str) -> String {
@@ -320,30 +398,30 @@ pub async fn enable_podman_socket() -> Result<String> {
 }
 
 pub async fn connect(req: ConnectionRequest) -> Result<EngineInfo> {
-    let mut hosts: Vec<String> = Vec::new();
+    let mut hosts: Vec<(String, Option<PathBuf>)> = Vec::new();
     match req.mode.as_str() {
-        "host" if !req.host.trim().is_empty() => hosts.push(req.host.trim().to_string()),
+        "host" if !req.host.trim().is_empty() => hosts.push((req.host.trim().to_string(), None)),
         "context" if !req.context.is_empty() => {
             let ctx = list_contexts()
                 .into_iter()
                 .find(|c| c.name == req.context)
                 .ok_or_else(|| anyhow!("Docker context “{}” not found", req.context))?;
-            hosts.push(ctx.host);
+            hosts.push((ctx.host, ctx.tls_dir));
         }
         _ => {
             if let Ok(h) = std::env::var("DOCKER_HOST")
                 && !h.is_empty()
             {
-                hosts.push(h);
+                hosts.push((h, None));
             }
             if let Some(ctx) = list_contexts()
                 .into_iter()
                 .find(|c| c.current && c.name != "default")
             {
-                hosts.push(ctx.host);
+                hosts.push((ctx.host, ctx.tls_dir));
             }
             for (_, p) in existing_sockets() {
-                hosts.push(format!("unix://{}", p.display()));
+                hosts.push((format!("unix://{}", p.display()), None));
             }
         }
     }
@@ -355,10 +433,11 @@ pub async fn connect(req: ConnectionRequest) -> Result<EngineInfo> {
     }
     let mut last_err = None;
     let mut denied = None;
-    for host in hosts {
-        match try_host(&host).await {
+    for (host, tls) in hosts {
+        match try_host(&host, tls.as_deref()).await {
             Ok((docker, info)) => {
-                *CLIENT.write().unwrap() = Some(docker);
+                *CLIENT.write().unwrap_or_else(|e| e.into_inner()) = Some(docker);
+                *HOST.write().unwrap_or_else(|e| e.into_inner()) = Some(host.clone());
                 return Ok(info);
             }
             Err(e) => {
@@ -406,6 +485,83 @@ pub async fn host_command(cmd: String) -> Result<String> {
     }
 }
 
+/// Output of a streamed host command.
+#[derive(Debug, Clone)]
+pub enum HostOutput {
+    Line(String),
+    /// The command ended: Ok on exit status 0, otherwise the error.
+    Exit(std::result::Result<(), String>),
+}
+
+/// Run a shell command on the host and stream its output, stdout and stderr
+/// merged, line by line. `env` is passed to the command. Dropping the receiver
+/// stops the command with SIGTERM (forwarded to the host by flatpak-spawn).
+pub fn host_stream(cmd: String, env: Vec<(String, String)>) -> async_channel::Receiver<HostOutput> {
+    crate::runtime::channel(512, move |tx| async move {
+        use tokio::io::AsyncBufReadExt;
+        // 2>&1 inside the shell keeps the order of both streams.
+        let script = format!("exec 2>&1; {cmd}");
+        let mut command = if in_flatpak() {
+            let mut c = tokio::process::Command::new("flatpak-spawn");
+            c.arg("--host");
+            for (k, v) in &env {
+                c.arg(format!("--env={k}={v}"));
+            }
+            c.args(["sh", "-c", &script]);
+            c
+        } else {
+            let mut c = tokio::process::Command::new("sh");
+            c.args(["-c", &script]);
+            c.envs(env.iter().map(|(k, v)| (k, v)));
+            c
+        };
+        command
+            .stdout(std::process::Stdio::piped())
+            .stdin(std::process::Stdio::null());
+        let mut child = match command.spawn() {
+            Ok(c) => c,
+            Err(e) => {
+                let _ = tx
+                    .send(HostOutput::Exit(Err(format!("cannot run “{cmd}”: {e}"))))
+                    .await;
+                return;
+            }
+        };
+        let stdout = child.stdout.take();
+        let mut lines = stdout.map(|o| tokio::io::BufReader::new(o).lines());
+        let mut stopped = false;
+        if let Some(lines) = lines.as_mut() {
+            while let Ok(Some(line)) = lines.next_line().await {
+                if tx.send(HostOutput::Line(line)).await.is_err() {
+                    stopped = true;
+                    break;
+                }
+            }
+        }
+        if stopped {
+            if let Some(pid) = child.id() {
+                let _ = tokio::process::Command::new("kill")
+                    .args(["-TERM", &pid.to_string()])
+                    .status()
+                    .await;
+            }
+            let _ = child.wait().await;
+            return;
+        }
+        let result = match child.wait().await {
+            Ok(s) if s.success() => Ok(()),
+            Ok(s) => Err(format!("exit status {}", s.code().unwrap_or(-1))),
+            Err(e) => Err(e.to_string()),
+        };
+        let _ = tx.send(HostOutput::Exit(result)).await;
+    })
+}
+
+/// The address of the connected engine, for command-line tools run on the host.
+pub fn current_host() -> Option<String> {
+    HOST.read().unwrap_or_else(|e| e.into_inner()).clone()
+}
+
 /// Default command to start the engine, guessed from what is installed.
 pub fn default_start_command() -> String {
     "if systemctl --user cat docker.service >/dev/null 2>&1; then systemctl --user start docker; \
@@ -446,7 +602,8 @@ mod grant_tests {
     /// Runs the generated command with fake pkexec/usermod/setfacl that log
     /// their arguments, to check quoting and the cancel detection.
     fn run(socket: &str, pkexec_rc: i32) -> (i32, String, String) {
-        let dir = std::env::temp_dir().join(format!("baleine-grant-{}-{pkexec_rc}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("baleine-grant-{}-{pkexec_rc}", std::process::id()));
         let bin = dir.join("bin");
         std::fs::create_dir_all(&bin).unwrap();
         let log = dir.join("log");
@@ -456,14 +613,32 @@ mod grant_tests {
             Command::new("chmod").arg("+x").arg(&p).status().unwrap();
         };
         let log_s = log.display().to_string();
-        write("pkexec", format!("#!/bin/sh\n[ {pkexec_rc} = 0 ] || exit {pkexec_rc}\nexec \"$@\"\n"));
-        write("usermod", format!("#!/bin/sh\necho \"usermod $*\" >> {log_s}\n"));
-        write("setfacl", format!("#!/bin/sh\necho \"setfacl $*\" >> {log_s}\n"));
+        write(
+            "pkexec",
+            format!("#!/bin/sh\n[ {pkexec_rc} = 0 ] || exit {pkexec_rc}\nexec \"$@\"\n"),
+        );
+        write(
+            "usermod",
+            format!("#!/bin/sh\necho \"usermod $*\" >> {log_s}\n"),
+        );
+        write(
+            "setfacl",
+            format!("#!/bin/sh\necho \"setfacl $*\" >> {log_s}\n"),
+        );
         let path = format!("{}:{}", bin.display(), std::env::var("PATH").unwrap());
-        let out = Command::new("sh").arg("-c").arg(super::grant_command(socket)).env("PATH", path).output().unwrap();
+        let out = Command::new("sh")
+            .arg("-c")
+            .arg(super::grant_command(socket))
+            .env("PATH", path)
+            .output()
+            .unwrap();
         let logged = std::fs::read_to_string(&log).unwrap_or_default();
         let _ = std::fs::remove_dir_all(&dir);
-        (out.status.code().unwrap_or(-1), String::from_utf8_lossy(&out.stdout).into(), logged)
+        (
+            out.status.code().unwrap_or(-1),
+            String::from_utf8_lossy(&out.stdout).into(),
+            logged,
+        )
     }
 
     #[test]
@@ -473,12 +648,20 @@ mod grant_tests {
         std::fs::write(&f, "").unwrap();
         let (rc, out, log) = run(f.to_str().unwrap(), 0);
         let _ = std::fs::remove_file(&f);
-        let group = String::from_utf8(Command::new("id").arg("-gn").output().unwrap().stdout).unwrap();
-        let user = String::from_utf8(Command::new("id").arg("-un").output().unwrap().stdout).unwrap();
+        let group =
+            String::from_utf8(Command::new("id").arg("-gn").output().unwrap().stdout).unwrap();
+        let user =
+            String::from_utf8(Command::new("id").arg("-un").output().unwrap().stdout).unwrap();
         assert_eq!(rc, 0);
         assert!(!out.contains("BALEINE_CANCELLED"));
-        assert!(log.contains(&format!("usermod -aG {} {}", group.trim(), user.trim())), "{log}");
-        assert!(log.contains(&format!("setfacl -m u:{}:rw {}", user.trim(), f.display())), "{log}");
+        assert!(
+            log.contains(&format!("usermod -aG {} {}", group.trim(), user.trim())),
+            "{log}"
+        );
+        assert!(
+            log.contains(&format!("setfacl -m u:{}:rw {}", user.trim(), f.display())),
+            "{log}"
+        );
     }
 
     #[test]

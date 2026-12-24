@@ -1,0 +1,17 @@
+# Maintenance commands of Baleine, run with `cargo xtask <command>` (alias in
+# .cargo/config.toml). A separate package, outside the application's
+# dependency graph: neither Cargo.lock nor build-aux/cargo-sources.json, and so
+# neither the Flatpak build, see its dependencies.
+[package]
+name = "xtask"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# Not a member of a workspace rooted higher up.
+[workspace]
+
+[dependencies]
+roxmltree = "0.20"
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "0.8"

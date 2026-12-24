@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist gettext-domain="baleine">
+  <schema id="fr.arnaudmichel.baleine" path="/fr/arnaudmichel/baleine/">
+    <key name="color-scheme" type="s">
+      <choices>
+        <choice value="system"/>
+        <choice value="light"/>
+        <choice value="dark"/>
+      </choices>
+      <default>"system"</default>
+      <summary>Color scheme</summary>
+    </key>
+    <key name="connection" type="s">
+      <choices>
+        <choice value="auto"/>
+        <choice value="context"/>
+        <choice value="host"/>
+      </choices>
+      <default>"auto"</default>
+      <summary>How to find the container engine</summary>
+      <description>“auto” probes the usual sockets, “context” uses a Docker CLI context, “host” a custom address.</description>
+    </key>
+    <key name="context" type="s">
+      <default>""</default>
+      <summary>Docker CLI context used when connection is “context”</summary>
+    </key>
+    <key name="host" type="s">
+      <default>""</default>
+      <summary>Engine address used when connection is “host”</summary>
+      <description>unix://, tcp://, http://, https:// or ssh:// address.</description>
+    </key>
+    <key name="tls-verify" type="b">
+      <default>true</default>
+      <summary>Verify the engine certificate of tcp:// and https:// addresses</summary>
+    </key>
+    <key name="tls-cert-dir" type="s">
+      <default>""</default>
+      <summary>Directory with ca.pem, cert.pem and key.pem for TLS connections</summary>
+      <description>Empty: $DOCKER_CERT_PATH, then ~/.docker.</description>
+    </key>
+    <key name="notifications" type="b">
+      <default>true</default>
+      <summary>Notify when a container fails while the window is not focused</summary>
+    </key>
+    <key name="confirm-delete" type="b">
+      <default>true</default>
+      <summary>Ask before deleting</summary>
+    </key>
+    <key name="only-running" type="b">
+      <default>false</default>
+      <summary>Only show running containers</summary>
+    </key>
+    <key name="group-compose" type="b">
+      <default>true</default>
+      <summary>Group the containers of Compose projects</summary>
+    </key>
+    <key name="show-charts" type="b">
+      <default>true</default>
+      <summary>Show the resource usage cards</summary>
+    </key>
+    <key name="container-sort" type="s">
+      <choices>
+        <choice value="created"/>
+        <choice value="name"/>
+        <choice value="status"/>
+        <choice value="cpu"/>
+      </choices>
+      <default>"created"</default>
+      <summary>Order of the containers list</summary>
+    </key>
+    <key name="image-sort" type="s">
+      <choices>
+        <choice value="created"/>
+        <choice value="name"/>
+        <choice value="size"/>
+      </choices>
+      <default>"created"</default>
+      <summary>Order of the images list</summary>
+    </key>
+    <key name="log-tail" type="u">
+      <range min="0" max="100000"/>
+      <default>1000</default>
+      <summary>Number of log lines loaded</summary>
+    </key>
+    <key name="log-timestamps" type="b">
+      <default>false</default>
+      <summary>Show log timestamps</summary>
+    </key>
+    <key name="log-wrap" type="b">
+      <default>true</default>
+      <summary>Wrap long log lines</summary>
+    </key>
+    <key name="shell" type="s">
+      <default>"/bin/sh"</default>
+      <summary>Shell started by the terminal</summary>
+    </key>
+    <key name="start-command" type="s">
+      <default>""</default>
+      <summary>Host command starting the engine (empty: detected)</summary>
+    </key>
+    <key name="stop-command" type="s">
+      <default>""</default>
+      <summary>Host command stopping the engine (empty: detected)</summary>
+    </key>
+    <key name="check-image-updates" type="b">
+      <default>true</default>
+      <summary>Check the registries for newer versions of the images</summary>
+    </key>
+    <key name="window-width" type="i">
+      <default>1180</default>
+      <summary>Window width</summary>
+    </key>
+    <key name="window-height" type="i">
+      <default>760</default>
+      <summary>Window height</summary>
+    </key>
+    <key name="window-maximized" type="b">
+      <default>false</default>
+      <summary>Window maximized</summary>
+    </key>
+    <key name="onboarding-done" type="b">
+      <default>false</default>
+      <summary>The welcome dialog was shown</summary>
+    </key>
+    <key name="migrated-json" type="b">
+      <default>false</default>
+      <summary>Settings imported from the former settings.json</summary>
+    </key>
+  </schema>
+</schemalist>

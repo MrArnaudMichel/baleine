@@ -67,6 +67,13 @@
     <release version="0.1.0" date="2026-12-16">
       <description>
         <p>First release.</p>
+        <ul>
+          <li>Manage containers, alone or by Compose project</li>
+          <li>Logs, terminal, file browser and resource charts for each container</li>
+          <li>Pull, push, build, save and load images, and search Docker Hub</li>
+          <li>Volumes, networks, disk usage and clean-up</li>
+          <li>Docker contexts, rootless Docker and Podman</li>
+        </ul>
       </description>
     </release>
   </releases>

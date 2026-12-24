@@ -1,0 +1,3 @@
+[alias]
+# Maintenance commands: cargo xtask help
+xtask = "run --quiet --manifest-path build-aux/xtask/Cargo.toml --target-dir target/xtask --"

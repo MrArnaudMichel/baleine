@@ -4,7 +4,7 @@ use super::{Ctx, dialogs, widgets};
 use crate::api::{self, VolumeItem};
 use crate::format;
 use adw::prelude::*;
-use gettextrs::gettext;
+use gettextrs::{gettext, ngettext};
 use gtk::{gio, glib};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -20,6 +20,7 @@ pub struct VolumesPage {
     summary: gtk::Label,
     items: RefCell<Vec<VolumeItem>>,
     loaded: Cell<bool>,
+    selection: Rc<super::selection::Selection>,
 }
 
 impl VolumesPage {
@@ -34,7 +35,9 @@ impl VolumesPage {
             .menu_model(&menu)
             .tooltip_text(gettext("More actions"))
             .build();
+        widgets::a11y_from_tooltip(&more);
         header.pack_end(&more);
+        let selection = super::selection::Selection::new(&ctx, &header, &toolbar);
         let (search_bar, search) =
             widgets::search_bar(&header, &toolbar, &gettext("Search volumes"));
 
@@ -75,6 +78,7 @@ impl VolumesPage {
         stack.add_named(&widgets::page_body(&body), Some("list"));
         toolbar.set_content(Some(&stack));
 
+        widgets::narrow_header(&ctx, &header, &[]);
         let this = Rc::new(Self {
             page,
             search_bar,
@@ -86,8 +90,35 @@ impl VolumesPage {
             summary,
             items: RefCell::new(Vec::new()),
             loaded: Cell::new(false),
+            selection,
         });
         for btn in [&create, &b] {
+            {
+            let w = Rc::downgrade(&this);
+            let create = create.clone();
+            ctx.on_layout(move |l| {
+                let Some(w) = w.upgrade() else { return false };
+                let narrow = l >= super::Layout::Narrow;
+                widgets::compact(&create, narrow);
+                w.summary.set_visible(!narrow);
+                if w.loaded.get() {
+                    w.rebuild();
+                }
+                true
+            });
+        }
+        let w = Rc::downgrade(&this);
+            this.selection.connect_changed(move || {
+                if let Some(w) = w.upgrade() {
+                    w.rebuild();
+                }
+            });
+            let w = Rc::downgrade(&this);
+            this.selection.delete.connect_clicked(move |_| {
+                if let Some(w) = w.upgrade() {
+                    w.delete_selected();
+                }
+            });
             let w = Rc::downgrade(&this);
             btn.connect_clicked(move |_| {
                 if let Some(w) = w.upgrade() {
@@ -144,6 +175,7 @@ impl VolumesPage {
             move |items| {
                 if let Some(w) = w.upgrade() {
                     w.loaded.set(true);
+                    w.selection.retain(|n| items.iter().any(|v| v.name == n));
                     *w.items.borrow_mut() = items;
                     w.rebuild();
                 }
@@ -157,7 +189,7 @@ impl VolumesPage {
         let total: i64 = items.iter().filter_map(|v| v.size).sum();
         let used = items.iter().filter(|v| !v.used_by.is_empty()).count();
         self.summary.set_text(
-            &gettext("{n} volumes · {used} in use · {size}")
+            &ngettext("{n} volume · {used} in use · {size}", "{n} volumes · {used} in use · {size}", items.len() as u32)
                 .replace("{n}", &items.len().to_string())
                 .replace("{used}", &used.to_string())
                 .replace("{size}", &format::bytes(total)),
@@ -174,6 +206,7 @@ impl VolumesPage {
             .map(|s| s.to_string())
             .unwrap_or_default();
         let mut n = 0;
+        self.selection.begin();
         for v in items.iter().filter(|v| match f.as_str() {
             "used" => !v.used_by.is_empty(),
             "unused" => v.used_by.is_empty(),
@@ -201,7 +234,20 @@ impl VolumesPage {
             let row = widgets::plain_row(&display, &sub);
             row.set_tooltip_text(Some(&format!("{}\n{}", v.name, v.mountpoint)));
             row.add_prefix(&gtk::Image::from_icon_name("volume-symbolic"));
-            if v.used_by.is_empty() {
+            if self.selection.active() {
+                let check = self.selection.check(&v.name);
+                row.add_prefix(&check);
+                row.set_activatable_widget(Some(&check));
+            }
+            let narrow = self.ctx.layout() >= super::Layout::Narrow;
+            if narrow {
+                // Phones: no chips; whether it is used goes in the subtitle.
+                row.set_subtitle(&if v.used_by.is_empty() {
+                    gettext("Unused")
+                } else {
+                    gettext("Used by {}").replace("{}", &v.used_by.join(", "))
+                });
+            } else if v.used_by.is_empty() {
                 row.add_suffix(&widgets::chip(&gettext("Unused"), Some("chip-neutral")));
             } else {
                 let c = widgets::chip(&v.used_by.join(", "), Some("chip-success"));
@@ -213,10 +259,33 @@ impl VolumesPage {
                 row.add_suffix(&c);
             }
             let menu = gio::Menu::new();
-            menu.append(Some(&gettext("Inspect")), Some("v.inspect"));
-            menu.append(Some(&gettext("Copy Name")), Some("v.copy"));
-            menu.append(Some(&gettext("Copy Mount Point")), Some("v.copy-path"));
+            let data = gio::Menu::new();
+            data.append(Some(&gettext("Browse Files")), Some("v.browse"));
+            data.append(Some(&gettext("Back Up…")), Some("v.backup"));
+            data.append(Some(&gettext("Restore From Backup…")), Some("v.restore"));
+            data.append(Some(&gettext("Clone…")), Some("v.clone"));
+            menu.append_section(None, &data);
+            let info = gio::Menu::new();
+            info.append(Some(&gettext("Inspect")), Some("v.inspect"));
+            info.append(Some(&gettext("Copy Name")), Some("v.copy"));
+            info.append(Some(&gettext("Copy Mount Point")), Some("v.copy-path"));
+            menu.append_section(None, &info);
+            if narrow {
+                let s = gio::Menu::new();
+                s.append(Some(&gettext("Delete")), Some("v.delete"));
+                menu.append_section(None, &s);
+            }
             let group = gio::SimpleActionGroup::new();
+            for (action, f) in [
+                ("browse", browse as fn(&Rc<Ctx>, String)),
+                ("backup", backup),
+                ("restore", restore),
+                ("clone", clone),
+            ] {
+                let ctx = self.ctx.clone();
+                let n = v.name.clone();
+                widgets::add_action(&group, action, move || f(&ctx, n.clone()));
+            }
             {
                 let ctx = self.ctx.clone();
                 let n = v.name.clone();
@@ -255,14 +324,87 @@ impl VolumesPage {
                     }
                 });
             });
-            row.add_suffix(&delete);
+            if narrow {
+                let d = delete.clone();
+                widgets::add_action(&group, "delete", move || d.emit_clicked());
+            } else {
+                row.add_suffix(&delete);
+            }
             self.list.append(&row);
         }
         if n == 0 {
-            self.list.append(&widgets::placeholder_row(&gettext(
-                "No volumes match the current filters",
-            )));
+            let w = Rc::downgrade(self);
+            self.list.append(&widgets::no_match_row(
+                &gettext("No volumes match the current filters"),
+                move || {
+                    if let Some(w) = w.upgrade() {
+                        w.search.set_text("");
+                        w.filter.set_active_name(Some("all"));
+                    }
+                },
+            ));
         }
+    }
+
+    fn delete_selected(self: &Rc<Self>) {
+        let selected = self.selection.ids();
+        if selected.is_empty() {
+            return;
+        }
+        // Volumes used by containers cannot be deleted: leave them out.
+        let names: Vec<String> = self
+            .items
+            .borrow()
+            .iter()
+            .filter(|v| v.used_by.is_empty() && selected.contains(&v.name))
+            .map(|v| v.name.clone())
+            .collect();
+        let kept = selected.len() - names.len();
+        let w = Rc::downgrade(self);
+        let ctx = self.ctx.clone();
+        glib::spawn_future_local(async move {
+            let n = names.len();
+            let mut body = ngettext(
+                "{} volume and all its data will be deleted.",
+                "{} volumes and all their data will be deleted.",
+                n as u32,
+            )
+            .replace("{}", &n.to_string());
+            if kept > 0 {
+                body.push(' ');
+                body.push_str(
+                    &ngettext(
+                        "{} volume used by containers will be kept.",
+                        "{} volumes used by containers will be kept.",
+                        kept as u32,
+                    )
+                    .replace("{}", &kept.to_string()),
+                );
+            }
+            if !ctx
+                .confirm(&gettext("Delete Volumes?"), &body, &gettext("Delete"), true)
+                .await
+            {
+                return;
+            }
+            ctx.act(
+                gettext("Cannot delete some volumes"),
+                async move {
+                    let results =
+                        futures_util::future::join_all(names.into_iter().map(api::remove_volume))
+                            .await;
+                    results.into_iter().collect::<anyhow::Result<Vec<_>>>()?;
+                    Ok(())
+                },
+                Some(
+                    ngettext("{} volume deleted", "{} volumes deleted", n as u32)
+                        .replace("{}", &n.to_string()),
+                ),
+            );
+            if let Some(w) = w.upgrade() {
+                w.selection.finish();
+            }
+        });
     }
 
     fn create(self: &Rc<Self>) {
@@ -277,6 +419,12 @@ impl VolumesPage {
             )
             .await
             {
+                // Empty: the engine picks a random name.
+                let name = name.trim().to_string();
+                if !name.is_empty() && !api::valid_name(&name) {
+                    ctx.toast(&super::run_dialog::name_rule());
+                    return;
+                }
                 ctx.act(
                     gettext("Cannot create volume"),
                     async move {
@@ -310,7 +458,7 @@ impl VolumesPage {
                 api::prune_volumes(),
                 move |(n, space)| {
                     c2.toast(
-                        &gettext("{n} volumes removed, {size} reclaimed")
+                        &ngettext("{n} volume removed, {size} reclaimed", "{n} volumes removed, {size} reclaimed", n as u32)
                             .replace("{n}", &n.to_string())
                             .replace("{size}", &format::bytes(space)),
                     );
@@ -319,4 +467,134 @@ impl VolumesPage {
             );
         });
     }
+}
+
+/// Browse the files of a volume through a helper container, removed when
+/// the dialog closes.
+fn browse(ctx: &Rc<Ctx>, volume: String) {
+    let c2 = ctx.clone();
+    let title = volume.clone();
+    ctx.spawn(
+        gettext("Cannot open the volume"),
+        api::volume_helper(volume),
+        move |id| {
+            let fb = super::files::FilesView::new(c2.clone(), &id);
+            fb.set_root(api::HELPER_MOUNT);
+            let header = adw::HeaderBar::new();
+            let toolbar = adw::ToolbarView::new();
+            toolbar.add_top_bar(&header);
+            toolbar.set_content(Some(&fb.widget));
+            let dialog = adw::Dialog::builder()
+                .title(&title)
+                .content_width(760)
+                .content_height(620)
+                .child(&toolbar)
+                .build();
+            dialog.connect_closed(move |_| {
+                let _ = &fb;
+                let id = id.clone();
+                glib::spawn_future_local(async move {
+                    let _ = crate::runtime::run(api::remove_helper(id)).await;
+                });
+            });
+            dialog.present(Some(&c2.window));
+        },
+    );
+}
+
+fn backup(ctx: &Rc<Ctx>, volume: String) {
+    let dialog = gtk::FileDialog::builder()
+        .title(gettext("Back Up Volume"))
+        .initial_name(format!(
+            "{volume}-{}.tar",
+            format::local_time(format::now(), "%Y%m%d")
+        ))
+        .build();
+    let ctx = ctx.clone();
+    glib::spawn_future_local(async move {
+        let Ok(file) = dialog.save_future(Some(&ctx.window)).await else {
+            return;
+        };
+        let Some(dest) = file.path() else { return };
+        let c2 = ctx.clone();
+        ctx.spawn_task(
+            gettext("Cannot back up the volume"),
+            &gettext("Backing up {}").replace("{}", &volume),
+            api::backup_volume(volume.clone(), dest),
+            move |size| {
+                c2.toast(&gettext("Backup saved ({})").replace("{}", &format::bytes(size as i64)))
+            },
+        );
+    });
+}
+
+fn restore(ctx: &Rc<Ctx>, volume: String) {
+    let filter = gtk::FileFilter::new();
+    filter.set_name(Some(&gettext("Tar archives")));
+    filter.add_pattern("*.tar");
+    let filters = gio::ListStore::new::<gtk::FileFilter>();
+    filters.append(&filter);
+    let dialog = gtk::FileDialog::builder()
+        .title(gettext("Restore Volume From Backup"))
+        .filters(&filters)
+        .build();
+    let ctx = ctx.clone();
+    glib::spawn_future_local(async move {
+        let Ok(file) = dialog.open_future(Some(&ctx.window)).await else {
+            return;
+        };
+        let Some(src) = file.path() else { return };
+        let body = gettext(
+            "The files of the archive will be written into “{}”, replacing those with the same name. Other files are kept.",
+        )
+        .replace("{}", &volume);
+        if !ctx
+            .confirm(
+                &gettext("Restore Backup?"),
+                &body,
+                &gettext("Restore"),
+                true,
+            )
+            .await
+        {
+            return;
+        }
+        let c2 = ctx.clone();
+        ctx.spawn_task(
+            gettext("Cannot restore the volume"),
+            &gettext("Restoring {}").replace("{}", &volume),
+            api::restore_volume(volume.clone(), src),
+            move |_| c2.toast(&gettext("Backup restored")),
+        );
+    });
+}
+
+fn clone(ctx: &Rc<Ctx>, volume: String) {
+    let ctx = ctx.clone();
+    glib::spawn_future_local(async move {
+        let Some(target) = dialogs::prompt(
+            &ctx,
+            &gettext("Clone Volume"),
+            &gettext("Name of the new volume, which gets a copy of the files of “{}”.")
+                .replace("{}", &volume),
+            &format!("{volume}-copy"),
+            &gettext("Clone"),
+        )
+        .await
+        else {
+            return;
+        };
+        let target = target.trim().to_string();
+        if !api::valid_name(&target) {
+            ctx.toast(&super::run_dialog::name_rule());
+            return;
+        }
+        let c2 = ctx.clone();
+        ctx.spawn_task(
+            gettext("Cannot clone the volume"),
+            &gettext("Cloning {}").replace("{}", &volume),
+            api::clone_volume(volume.clone(), target),
+            move |_| c2.toast(&gettext("Volume cloned")),
+        );
+    });
 }

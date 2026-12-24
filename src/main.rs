@@ -31,7 +31,18 @@ fn locale_dir() -> std::path::PathBuf {
 
 fn main() -> gtk::glib::ExitCode {
     use gettextrs::*;
-    setlocale(LocaleCategory::LcAll, "");
+    let exe = std::env::current_exe().unwrap_or_default();
+    let target = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/target"));
+    if exe.starts_with(target) && std::env::var_os("GSETTINGS_SCHEMA_DIR").is_none() {
+        // `cargo run`: the schema compiled by build.rs.
+        // SAFETY: before any other thread exists (first statements of main).
+        unsafe { std::env::set_var("GSETTINGS_SCHEMA_DIR", target.join("schemas")) };
+    }
+    // SAFETY: first statement of main, before GTK, GLib or the Tokio runtime
+    // start any thread, so nothing reads the environment concurrently.
+    unsafe {
+        setlocale(LocaleCategory::LcAll, "");
+    }
     let _ = bindtextdomain(GETTEXT_PACKAGE, locale_dir());
     let _ = bind_textdomain_codeset(GETTEXT_PACKAGE, "UTF-8");
     let _ = textdomain(GETTEXT_PACKAGE);
