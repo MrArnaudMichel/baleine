@@ -14,4 +14,4 @@ publish = false
 [dependencies]
 roxmltree = "0.20"
 serde_json = { version = "1", features = ["preserve_order"] }
-toml = "0.8"
+toml = "1.2"
