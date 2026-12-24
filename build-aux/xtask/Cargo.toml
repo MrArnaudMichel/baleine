@@ -12,6 +12,6 @@ publish = false
 [workspace]
 
 [dependencies]
-roxmltree = "0.20"
+roxmltree = "0.21"
 serde_json = { version = "1", features = ["preserve_order"] }
 toml = "0.8"
