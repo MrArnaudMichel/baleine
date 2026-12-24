@@ -99,7 +99,7 @@ The build runs offline, as Flathub requires: the crates are listed in
 `build-aux/cargo-sources.json`. Regenerate it whenever `Cargo.lock` changes:
 
 ```sh
-python3 build-aux/generate-cargo-sources.py Cargo.lock build-aux/cargo-sources.json
+cargo xtask cargo-sources
 ```
 
 The manifest also builds **VTE 0.84** for GTK 4, which the GNOME runtime does not include,
@@ -153,6 +153,11 @@ DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock cargo test -- --ignored -
 
 To try another language: `LANGUAGE=de cargo run`.
 
+Maintenance commands live in `build-aux/xtask`, a small Rust tool outside the application
+(its dependencies never reach the Flatpak build): `cargo xtask po` (translations),
+`cargo xtask cargo-sources` (offline Flatpak sources) and `cargo xtask release` (release
+checks and tag). `cargo xtask help` lists them.
+
 ### Architecture
 
 ```
@@ -186,19 +191,22 @@ the interface stays in sync with changes made from the command line.
 ### Translations
 
 English is the source language; the translations are French (`fr`), Spanish (`es`), German
-(`de`) and Simplified Chinese (`zh_CN`). They are written in `build-aux/translations/<lang>.py`,
-as a dictionary from English strings to translations plus the `Plural-Forms` rule. Strings
-from `ngettext()` are keyed by their singular and take a list with one form per plural form
-of the language. Then run:
+(`de`) and Simplified Chinese (`zh_CN`), in `po/<lang>.po`. Edit them with a PO editor
+(Gtranslator, Poedit, Lokalize) or by hand, then run:
 
 ```sh
-python3 build-aux/update-po.py
+cargo xtask po
 ```
 
-It extracts the strings from the Rust code, `data/*.desktop.in` and `data/*.metainfo.xml.in`,
-regenerates `po/baleine.pot`, `po/<lang>.po` and `po/LINGUAS`, lists missing or obsolete
-strings, and rejects any translation that drops a placeholder (`{}`, `{name}`…). To add a
-language, create a new file in `build-aux/translations/`.
+It extracts the strings from the Rust code (`gettext`, `ngettext`), `data/*.desktop.in` and
+`data/*.metainfo.xml.in` into `po/baleine.pot`, merges them into every `po/<lang>.po`, lists
+the strings left to translate, and rejects any translation that drops a placeholder (`{}`,
+`{name}`…) or lacks a plural form. To add a language:
+
+```sh
+msginit -i po/baleine.pot -l <lang> -o po/<lang>.po --no-translator
+echo <lang> >> po/LINGUAS
+```
 
 The desktop entry and the AppStream metadata only contain English; `msgfmt --desktop` and
 `msgfmt --xml` merge the translations from the `.po` files into them at install time. To

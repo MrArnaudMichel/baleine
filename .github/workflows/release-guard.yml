@@ -20,4 +20,4 @@ jobs:
       - name: Check the release metadata
         env:
           GH_TOKEN: ${{ github.token }}
-        run: build-aux/release.py --verify
+        run: cargo xtask release --verify

@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: baleine\n"
 "Report-Msgid-Bugs-To: https://github.com/MrArnaudMichel/baleine/issues\n"
-"POT-Creation-Date: 2026-12-24 00:17+0800\n"
+"POT-Creation-Date: 2026-12-24 12:50+0800\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -27,9 +27,7 @@ msgid "Container restarted"
 msgstr ""
 
 #: src/application.rs
-msgid ""
-"Manage containers, images, volumes and networks of Docker or Podman, with a "
-"native GNOME interface."
+msgid "Manage containers, images, volumes and networks of Docker or Podman, with a native GNOME interface."
 msgstr ""
 
 #: src/application.rs
@@ -37,9 +35,7 @@ msgid "Built with"
 msgstr ""
 
 #: src/application.rs
-msgid ""
-"Docker is a trademark of Docker, Inc. Baleine is not affiliated with Docker, "
-"Inc."
+msgid "Docker is a trademark of Docker, Inc. Baleine is not affiliated with Docker, Inc."
 msgstr ""
 
 #: src/application.rs src/ui/container_details.rs src/ui/image_details.rs
@@ -228,9 +224,7 @@ msgid "No Builds Yet"
 msgstr ""
 
 #: src/ui/builds.rs
-msgid ""
-"Build an image from a folder containing a Dockerfile. Builds started here "
-"appear in this history."
+msgid "Build an image from a folder containing a Dockerfile. Builds started here appear in this history."
 msgstr ""
 
 #: src/ui/builds.rs
@@ -280,9 +274,7 @@ msgid "Build log — {}"
 msgstr ""
 
 #: src/ui/builds.rs
-msgid ""
-"The folder is sent to the engine as the build context. Files listed "
-"in .dockerignore are skipped."
+msgid "The folder is sent to the engine as the build context. Files listed in .dockerignore are skipped."
 msgstr ""
 
 #: src/ui/builds.rs
@@ -473,9 +465,7 @@ msgstr ""
 
 #: src/ui/compose.rs
 #, rust-format
-msgid ""
-"The containers, networks and named volumes of “{}” will be deleted, with the "
-"data stored in the volumes."
+msgid "The containers, networks and named volumes of “{}” will be deleted, with the data stored in the volumes."
 msgstr ""
 
 #: src/ui/compose.rs
@@ -736,9 +726,7 @@ msgid "No Containers"
 msgstr ""
 
 #: src/ui/containers.rs
-msgid ""
-"Containers are isolated, running instances of images. Run one from an image "
-"or from Docker Hub."
+msgid "Containers are isolated, running instances of images. Run one from an image or from Docker Hub."
 msgstr ""
 
 #: src/ui/containers.rs src/ui/images.rs
@@ -840,8 +828,7 @@ msgstr ""
 #: src/ui/containers.rs
 #, rust-format
 msgid "The container of “{p}” will be stopped and deleted. Volumes are kept."
-msgid_plural ""
-"All {n} containers of “{p}” will be stopped and deleted. Volumes are kept."
+msgid_plural "All {n} containers of “{p}” will be stopped and deleted. Volumes are kept."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1069,9 +1056,7 @@ msgid "Pushed {}"
 msgstr ""
 
 #: src/ui/dialogs.rs
-msgid ""
-"Enter an image reference, for example “nginx:latest” or “ghcr.io/owner/"
-"app:1.0”."
+msgid "Enter an image reference, for example “nginx:latest” or “ghcr.io/owner/app:1.0”."
 msgstr ""
 
 #: src/ui/dialogs.rs src/ui/hub.rs
@@ -1103,9 +1088,7 @@ msgid "Docker Contexts"
 msgstr ""
 
 #: src/ui/engine_page.rs
-msgid ""
-"Contexts created with “docker context create”. Selecting one connects "
-"Baleine to it."
+msgid "Contexts created with “docker context create”. Selecting one connects Baleine to it."
 msgstr ""
 
 #: src/ui/engine_page.rs
@@ -1571,9 +1554,7 @@ msgid "No Images"
 msgstr ""
 
 #: src/ui/images.rs
-msgid ""
-"Images are templates for containers. Pull one from a registry or build your "
-"own."
+msgid "Images are templates for containers. Pull one from a registry or build your own."
 msgstr ""
 
 #: src/ui/images.rs
@@ -1630,9 +1611,7 @@ msgid "Remove All Unused Images?"
 msgstr ""
 
 #: src/ui/images.rs
-msgid ""
-"Every image not used by a container will be deleted. They can be pulled "
-"again later."
+msgid "Every image not used by a container will be deleted. They can be pulled again later."
 msgstr ""
 
 #: src/ui/images.rs
@@ -1744,9 +1723,7 @@ msgstr ""
 
 #: src/ui/images.rs
 #, rust-format
-msgid ""
-"“{}” is used by containers. Deleting it also requires removing those "
-"containers first, or forcing the removal of the tag."
+msgid "“{}” is used by containers. Deleting it also requires removing those containers first, or forcing the removal of the tag."
 msgstr ""
 
 #: src/ui/images.rs
@@ -2174,8 +2151,7 @@ msgid "Notifications"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid ""
-"Notify when a container crashes, runs out of memory or becomes unhealthy"
+msgid "Notify when a container crashes, runs out of memory or becomes unhealthy"
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -2199,9 +2175,7 @@ msgid "Connection"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid ""
-"Baleine talks to Docker or Podman through their API socket. Changes apply "
-"immediately."
+msgid "Baleine talks to Docker or Podman through their API socket. Changes apply immediately."
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -2261,9 +2235,7 @@ msgid "Engine Control"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid ""
-"Commands run on the host to start or stop the engine. Leave empty to detect "
-"Docker (system or rootless) or Podman automatically."
+msgid "Commands run on the host to start or stop the engine. Leave empty to detect Docker (system or rootless) or Podman automatically."
 msgstr ""
 
 #: src/ui/preferences.rs
@@ -2275,10 +2247,7 @@ msgid "Stop command"
 msgstr ""
 
 #: src/ui/preferences.rs
-msgid ""
-"On Linux, containers run directly on your kernel instead of a virtual "
-"machine: there is no VM memory or CPU allocation to configure. Limit "
-"resources per container when running it."
+msgid "On Linux, containers run directly on your kernel instead of a virtual machine: there is no VM memory or CPU allocation to configure. Limit resources per container when running it."
 msgstr ""
 
 #: src/ui/registries.rs
@@ -2290,9 +2259,7 @@ msgid "Logins"
 msgstr ""
 
 #: src/ui/registries.rs
-msgid ""
-"Used to pull private images and to push. Baleine keeps its logins in your "
-"keyring; those of the Docker and Podman command lines are used too."
+msgid "Used to pull private images and to push. Baleine keeps its logins in your keyring; those of the Docker and Podman command lines are used too."
 msgstr ""
 
 #: src/ui/registries.rs
@@ -2333,8 +2300,7 @@ msgid "Logged out of {}"
 msgstr ""
 
 #: src/ui/registries.rs
-msgid ""
-"Managed by the command line: log out with “docker logout” or “podman logout”."
+msgid "Managed by the command line: log out with “docker logout” or “podman logout”."
 msgstr ""
 
 #: src/ui/registries.rs
@@ -2371,9 +2337,7 @@ msgid "Recreate"
 msgstr ""
 
 #: src/ui/run_dialog.rs
-msgid ""
-"Replace the container by a new one with these settings. Data outside volumes "
-"is lost."
+msgid "Replace the container by a new one with these settings. Data outside volumes is lost."
 msgstr ""
 
 #: src/ui/run_dialog.rs
@@ -2381,9 +2345,7 @@ msgid "Container name (optional)"
 msgstr ""
 
 #: src/ui/run_dialog.rs
-msgid ""
-"Publish container ports on the host. Leave the host port empty to pick a "
-"random one."
+msgid "Publish container ports on the host. Leave the host port empty to pick a random one."
 msgstr ""
 
 #: src/ui/run_dialog.rs
@@ -2487,9 +2449,7 @@ msgid "Health Check"
 msgstr ""
 
 #: src/ui/run_dialog.rs
-msgid ""
-"A shell command whose success means the service works. Empty: the image’s "
-"own check, if any."
+msgid "A shell command whose success means the service works. Empty: the image’s own check, if any."
 msgstr ""
 
 #: src/ui/run_dialog.rs
@@ -2578,9 +2538,7 @@ msgid "Cannot run container"
 msgstr ""
 
 #: src/ui/run_dialog.rs
-msgid ""
-"Names start with a letter or digit and contain only letters, digits, “_”, "
-"“.” and “-”, without spaces"
+msgid "Names start with a letter or digit and contain only letters, digits, “_”, “.” and “-”, without spaces"
 msgstr ""
 
 #: src/ui/scan.rs
@@ -2604,9 +2562,7 @@ msgid "Unknown"
 msgstr ""
 
 #: src/ui/scan.rs
-msgid ""
-"Scanned with Trivy, run in a container (its image and vulnerability database "
-"are downloaded on first use)."
+msgid "Scanned with Trivy, run in a container (its image and vulnerability database are downloaded on first use)."
 msgstr ""
 
 #: src/ui/scan.rs
@@ -2668,9 +2624,7 @@ msgid "Secrets"
 msgstr ""
 
 #: src/ui/secrets.rs
-msgid ""
-"Passwords and keys given to containers as files, without storing them in "
-"images. The engine never shows them again."
+msgid "Passwords and keys given to containers as files, without storing them in images. The engine never shows them again."
 msgstr ""
 
 #: src/ui/secrets.rs
@@ -2814,8 +2768,7 @@ msgid "Waiting for data…"
 msgstr ""
 
 #: src/ui/stats.rs
-msgid ""
-"No history yet: samples are taken every few seconds while Baleine is open."
+msgid "No history yet: samples are taken every few seconds while Baleine is open."
 msgstr ""
 
 #: src/ui/stats.rs
@@ -2897,9 +2850,7 @@ msgid "No Volumes"
 msgstr ""
 
 #: src/ui/volumes.rs
-msgid ""
-"Volumes store data that outlives containers. Create one, or mount one when "
-"running a container."
+msgid "Volumes store data that outlives containers. Create one, or mount one when running a container."
 msgstr ""
 
 #: src/ui/volumes.rs
@@ -2949,9 +2900,7 @@ msgstr ""
 
 #: src/ui/volumes.rs
 #, rust-format
-msgid ""
-"“{name}” is used by {containers}. Those containers must be removed first. "
-"All data will be lost."
+msgid "“{name}” is used by {containers}. Those containers must be removed first. All data will be lost."
 msgstr ""
 
 #: src/ui/volumes.rs
@@ -3020,9 +2969,7 @@ msgid "Remove Unused Volumes?"
 msgstr ""
 
 #: src/ui/volumes.rs
-msgid ""
-"Every volume not used by at least one container will be deleted with its "
-"data."
+msgid "Every volume not used by at least one container will be deleted with its data."
 msgstr ""
 
 #: src/ui/volumes.rs
@@ -3068,9 +3015,7 @@ msgstr ""
 
 #: src/ui/volumes.rs
 #, rust-format
-msgid ""
-"The files of the archive will be written into “{}”, replacing those with the "
-"same name. Other files are kept."
+msgid "The files of the archive will be written into “{}”, replacing those with the same name. Other files are kept."
 msgstr ""
 
 #: src/ui/volumes.rs
@@ -3137,9 +3082,7 @@ msgid "_Get Started"
 msgstr ""
 
 #: src/ui/welcome.rs
-msgid ""
-"Run and watch containers, manage images, volumes and networks, and follow "
-"Compose projects and pods, with Docker or Podman."
+msgid "Run and watch containers, manage images, volumes and networks, and follow Compose projects and pods, with Docker or Podman."
 msgstr ""
 
 #: src/ui/welcome.rs src/ui/window.rs
@@ -3152,9 +3095,7 @@ msgid "Connected to {}"
 msgstr ""
 
 #: src/ui/welcome.rs
-msgid ""
-"Baleine found this engine by itself. You can pick another one, local or "
-"remote over SSH or TLS, in the settings."
+msgid "Baleine found this engine by itself. You can pick another one, local or remote over SSH or TLS, in the settings."
 msgstr ""
 
 #: src/ui/welcome.rs
@@ -3162,9 +3103,7 @@ msgid "No Engine Found"
 msgstr ""
 
 #: src/ui/welcome.rs
-msgid ""
-"Baleine needs Docker or Podman. Install one of them, or start it, and "
-"Baleine connects by itself. A remote engine can be set in the settings."
+msgid "Baleine needs Docker or Podman. Install one of them, or start it, and Baleine connects by itself. A remote engine can be set in the settings."
 msgstr ""
 
 #: src/ui/welcome.rs
@@ -3292,9 +3231,7 @@ msgid "Run this command in a terminal, then log out and back in:"
 msgstr ""
 
 #: src/ui/window.rs
-msgid ""
-"Members of the “docker” group have root-equivalent rights. Rootless Docker "
-"or Podman avoid this."
+msgid "Members of the “docker” group have root-equivalent rights. Rootless Docker or Podman avoid this."
 msgstr ""
 
 #: src/ui/window.rs
@@ -3347,9 +3284,7 @@ msgid "Engine stopped"
 msgstr ""
 
 #: src/ui/window.rs
-msgid ""
-"Baleine could not reach Docker or Podman. Start the engine, or check the "
-"connection settings."
+msgid "Baleine could not reach Docker or Podman. Start the engine, or check the connection settings."
 msgstr ""
 
 #: src/ui/window.rs
@@ -3428,9 +3363,7 @@ msgid "Manage your Docker and Podman containers"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
-msgid ""
-"Baleine is a native GNOME application to manage the containers, images, "
-"volumes and networks of a Docker or Podman engine running on your computer."
+msgid "Baleine is a native GNOME application to manage the containers, images, volumes and networks of a Docker or Podman engine running on your computer."
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
@@ -3438,8 +3371,7 @@ msgid "Features:"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
-msgid ""
-"Start, stop, pause, restart and delete containers, one at a time or in bulk"
+msgid "Start, stop, pause, restart and delete containers, one at a time or in bulk"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
@@ -3447,14 +3379,11 @@ msgid "Compose projects grouped together"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
-msgid ""
-"Live logs with colors and search, an interactive terminal, a file browser "
-"and resource charts"
+msgid "Live logs with colors and search, an interactive terminal, a file browser and resource charts"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in
-msgid ""
-"Run containers with ports, volumes, environment variables and resource limits"
+msgid "Run containers with ports, volumes, environment variables and resource limits"
 msgstr ""
 
 #: data/fr.arnaudmichel.baleine.metainfo.xml.in

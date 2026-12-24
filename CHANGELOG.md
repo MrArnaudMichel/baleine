@@ -6,7 +6,7 @@ All notable changes to Baleine are listed here. The format follows
 
 Each released section must match the `<release>` of the same version in
 `data/fr.arnaudmichel.baleine.metainfo.xml.in` (same date, same notes, shorter
-there): `build-aux/release.py --verify` checks it, and its text becomes the
+there): `cargo xtask release --verify` checks it, and its text becomes the
 message of the release tag and the notes of the GitHub Release.
 
 To release, rename `[Unreleased]` to `[X.Y.Z] - YYYY-MM-DD`, add the matching

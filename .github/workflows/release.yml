@@ -1,9 +1,9 @@
 # Tag a release and publish the Flathub submission files.
 #
 # Runs on every push to main (a squash-merged pull request). The release
-# metadata is always checked (build-aux/release.py --verify: versions, dates,
+# metadata is always checked (cargo xtask release --verify: versions, dates,
 # release notes in the metainfo and CHANGELOG.md, no tag or GitHub Release
-# yet). When the version in Cargo.toml has no tag yet, build-aux/release.py
+# yet). When the version in Cargo.toml has no tag yet, cargo xtask release
 # creates the tag v<version>, with the CHANGELOG.md notes as its message, and
 # writes the Flathub manifest pointing to it; the manifest and
 # cargo-sources.json are attached to a GitHub Release with the same notes.
@@ -39,12 +39,12 @@ jobs:
       - name: Check the release metadata
         env:
           GH_TOKEN: ${{ github.token }}
-        run: build-aux/release.py --verify
+        run: cargo xtask release --verify
 
       - name: Read the version
         id: version
         run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["package"]["version"])')
+          version=$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[0].version')
           echo "version=$version" >> "$GITHUB_OUTPUT"
           if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
             echo "tagged=true" >> "$GITHUB_OUTPUT"
@@ -72,12 +72,12 @@ jobs:
             git config user.email "$TAGGER_EMAIL"
             git config gpg.format ssh
             git config user.signingkey "$key"
-            build-aux/release.py "$VERSION" --push --sign
+            cargo xtask release "$VERSION" --push --sign
             rm -f "$key"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            build-aux/release.py "$VERSION" --push
+            cargo xtask release "$VERSION" --push
           fi
 
       - name: Publish the GitHub Release
@@ -86,7 +86,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
-          build-aux/release.py --notes > "$RUNNER_TEMP/notes.md"
+          cargo xtask release --notes > "$RUNNER_TEMP/notes.md"
           gh release create "v$VERSION" \
             flathub/fr.arnaudmichel.baleine.json flathub/cargo-sources.json \
             --title "Baleine $VERSION" \

@@ -64,8 +64,9 @@ summary line ("Add volume backups") and, when useful, a body explaining why.
 
 ### Translations
 
-See [Translations](README.md#translations) in the README. A new language is a
-new file in `build-aux/translations/`.
+See [Translations](README.md#translations) in the README: edit `po/<lang>.po`
+with a PO editor (Gtranslator, Poedit, Lokalize) or by hand, then run
+`cargo xtask po`.
 
 ### Changelog
 
@@ -84,6 +85,6 @@ everything you submit.
 1. Rename `[Unreleased]` in CHANGELOG.md to `[X.Y.Z] - YYYY-MM-DD`.
 2. Add the matching `<release>` with its notes at the top of the metainfo.
 3. Bump the version in `Cargo.toml` and run `cargo update -p baleine`.
-4. `build-aux/release.py --verify`, then open the pull request to `main`. The
+4. `cargo xtask release --verify`, then open the pull request to `main`. The
    Release guard workflow checks it again; after the squash merge the Release
    workflow tags the version and publishes the GitHub Release.
